@@ -1,0 +1,22 @@
+"""Textos de los correos."""
+
+
+def activacion(nombre: str, enlace: str) -> tuple[str, str]:
+    asunto = "Fluxus: activá tu cuenta"
+    texto = (
+        f"Hola {nombre}:\n\n"
+        "Gracias por registrarte en Fluxus. Para activar tu cuenta abrí este enlace:\n\n"
+        f"{enlace}\n\n"
+        "El enlace vence en 24 horas. Si no fuiste vos, ignorá este correo.\n"
+    )
+    return asunto, texto
+
+
+def codigo_otp(nombre: str, codigo: str) -> tuple[str, str]:
+    asunto = "Fluxus: tu código de verificación"
+    texto = (
+        f"Hola {nombre}:\n\n"
+        f"Tu código para iniciar sesión es: {codigo}\n\n"
+        "Vence en 10 minutos. Si no intentaste iniciar sesión, cambiá tu contraseña.\n"
+    )
+    return asunto, texto

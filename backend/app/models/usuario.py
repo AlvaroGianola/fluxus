@@ -1,0 +1,52 @@
+"""Usuario (Tabla 1 del TP) con los agregados del ADR-0010."""
+
+import uuid
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import CheckConstraint, DateTime, Integer, String, Uuid
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base
+
+
+class EstadoUsuario(StrEnum):
+    PENDIENTE_VALIDACION = "PENDIENTE_VALIDACION"
+    ACTIVO = "ACTIVO"
+    INACTIVO = "INACTIVO"
+    SUSPENDIDO = "SUSPENDIDO"
+    ELIMINADO = "ELIMINADO"
+
+
+class Rol(StrEnum):
+    USUARIO = "USUARIO"
+    DEMO = "DEMO"
+
+
+def _in(col: str, enum: type[StrEnum]) -> str:
+    valores = ", ".join(f"'{v.value}'" for v in enum)
+    return f"{col} IN ({valores})"
+
+
+class Usuario(Base):
+    __tablename__ = "usuario"
+    __table_args__ = (
+        CheckConstraint(_in("estado", EstadoUsuario), name="estado_valido"),
+        CheckConstraint(_in("rol", Rol), name="rol_valido"),
+        CheckConstraint("email = lower(email)", name="email_minusculas"),
+        CheckConstraint("intentos_fallidos >= 0", name="intentos_no_negativos"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    nombre: Mapped[str] = mapped_column(String(100))
+    email: Mapped[str] = mapped_column(String(150), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    fecha_registro: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    estado: Mapped[str] = mapped_column(
+        String(20), default=EstadoUsuario.PENDIENTE_VALIDACION.value
+    )
+    ultimo_login: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    intentos_fallidos: Mapped[int] = mapped_column(Integer, default=0)
+    # Agregados (ADR-0010)
+    bloqueado_hasta: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rol: Mapped[str] = mapped_column(String(20), default=Rol.USUARIO.value)

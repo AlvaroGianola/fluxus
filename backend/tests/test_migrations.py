@@ -1,36 +1,29 @@
-"""Valida que la cadena de migraciones sube y baja completa sobre Postgres real."""
+"""Valida la cadena de migraciones sobre Postgres real."""
 
-from pathlib import Path
-
-from alembic.config import Config
+from alembic.util.exc import CommandError
 from sqlalchemy import inspect, text
 
 from alembic import command
-from app.config import get_settings
 from app.db import get_engine
-
-BACKEND = Path(__file__).resolve().parents[1]
-
-
-def _config() -> Config:
-    cfg = Config(str(BACKEND / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND / "alembic"))
-    cfg.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
-    cfg.attributes["configure_logger"] = False
-    return cfg
+from tests.conftest import alembic_config
 
 
 def test_upgrade_y_downgrade_completos():
-    cfg = _config()
+    cfg = alembic_config()
     command.downgrade(cfg, "base")
+    assert "usuario" not in inspect(get_engine()).get_table_names()
+
     command.upgrade(cfg, "head")
     with get_engine().connect() as conn:
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert version == "0001"
+    assert version == "0002"
+    tablas = set(inspect(get_engine()).get_table_names())
+    assert {"usuario", "token_verificacion", "codigo_otp", "sesion_refresh", "auditoria"} <= tablas
 
-    command.downgrade(cfg, "base")
-    with get_engine().connect() as conn:
-        assert conn.execute(text("SELECT count(*) FROM alembic_version")).scalar_one() == 0
 
-    command.upgrade(cfg, "head")
-    assert "alembic_version" in inspect(get_engine()).get_table_names()
+def test_modelos_coinciden_con_migraciones():
+    """Si alguien cambia un modelo sin migración, este test falla."""
+    try:
+        command.check(alembic_config())
+    except CommandError as e:  # pragma: no cover - solo muestra la diferencia
+        raise AssertionError(f"Modelos y migraciones no coinciden: {e}") from e

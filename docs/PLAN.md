@@ -61,7 +61,7 @@ Cada fase cierra con algo que funciona, tests en verde y `ESTADO_PROYECTO.md` ac
 | Fase | Contenido | Casos de uso / historias | Criterio de cierre |
 |---|---|---|---|
 | 0 | Esqueleto: repo, compose base y dev, API `/health`, frontend en blanco, migración inicial, ADRs | — | `scripts/dev.ps1` levanta todo |
-| 1 | Prueba de despliegue en casa (túnel) y en Oracle (Caddy); imágenes multi-arquitectura; medición de latencia, RAM y mantenimiento | H0019 (parcial) | Tabla comparativa + decisión de cuál es el productivo |
+| 1 ⏸ | **Diferida (30/11/2026, decisión del usuario):** se desarrolla en local primero; el despliegue lo encara el usuario más adelante. Prueba de despliegue en casa (túnel) y en Oracle (Caddy); imágenes multi-arquitectura; medición de latencia, RAM y mantenimiento | H0019 (parcial) | Tabla comparativa + decisión de cuál es el productivo |
 | 2 | Identidad: registro con validación por correo (24 h), login con OTP (10 min), bloqueo tras 5 intentos (15 min), JWT + refresh, rate limiting, RBAC, auditoría | CU-12, CU-13 · H0001, H0002 | Tests de todos los cursos alternativos |
 | 3 | Cuentas, movimientos, balances atómicos por cuenta y moneda, histórico con filtros, edición auditada, chequeo de propiedad | CU-01–04, 10, 11, 14 · H0003–H0005 | Registro en < 3 s; sin cambios parciales |
 | 4 | NLP: dataset sintético, entrenamiento versionado, reglas con prioridad, respaldo "Otros", reclasificación, import del CSV etiquetado a mano | CU-05 · H0006–H0008 | Precisión ≥ 85% sobre datos reales |

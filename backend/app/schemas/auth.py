@@ -1,0 +1,63 @@
+"""Esquemas de entrada y salida de /api/auth. Las reglas finas las valida el servicio."""
+
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class RegistroIn(BaseModel):
+    nombre: str = Field(max_length=200)
+    email: str = Field(max_length=320)
+    password: str = Field(max_length=256)
+    password_confirmacion: str = Field(max_length=256)
+
+
+class RegistroOut(BaseModel):
+    mensaje: str
+    correo_enviado: bool
+
+
+class EmailIn(BaseModel):
+    email: str = Field(max_length=320)
+
+
+class ActivarIn(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+
+
+class LoginIn(BaseModel):
+    email: str = Field(max_length=320)
+    password: str = Field(max_length=256)
+
+
+class DesafioOut(BaseModel):
+    mensaje: str
+    desafio_id: uuid.UUID
+
+
+class VerificarIn(BaseModel):
+    desafio_id: uuid.UUID
+    codigo: str = Field(min_length=1, max_length=10)
+
+
+class UsuarioOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    nombre: str
+    email: str
+    rol: str
+    ultimo_login: datetime | None
+
+
+class SesionOut(BaseModel):
+    mensaje: str
+    access_token: str
+    token_type: str = "bearer"  # noqa: S105 (es el tipo de token, no un secreto)
+    expira_en: int
+    usuario: UsuarioOut
+
+
+class MensajeOut(BaseModel):
+    mensaje: str

@@ -12,6 +12,10 @@ dependencies = [
     "pydantic>=2.10",
     "pydantic-settings>=2.7",
     "apscheduler>=3.11,<4",
+    "argon2-cffi>=23.1",
+    "pyjwt>=2.10",
+    "slowapi>=0.1.9",
+    "email-validator>=2.2",
 ]
 
 [dependency-groups]

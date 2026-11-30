@@ -34,18 +34,45 @@ function New-Secret([int]$Bytes = 32) {
     return -join ($buffer | ForEach-Object { $_.ToString('x2') })
 }
 
-function Initialize-EnvFile {
-    $envPath = Join-Path $root '.env'
-    if (Test-Path $envPath) { return }
-    Write-Host 'No existe .env: lo creo a partir de .env.example con secretos nuevos.' -ForegroundColor Yellow
-    $lines = Get-Content (Join-Path $root '.env.example') | ForEach-Object {
-        if ($_ -match '^POSTGRES_PASSWORD=') { "POSTGRES_PASSWORD=$(New-Secret)" }
-        elseif ($_ -match '^JWT_SECRET=') { "JWT_SECRET=$(New-Secret 48)" }
-        else { $_ }
+# Variables que se generan al azar en vez de copiarse de .env.example.
+$secretKeys = @{ 'POSTGRES_PASSWORD' = 32; 'JWT_SECRET' = 48; 'OTP_SECRET' = 48 }
+
+function Convert-EnvLine([string]$line) {
+    if ($line -match '^([A-Z0-9_]+)=' -and $secretKeys.ContainsKey($Matches[1])) {
+        return "$($Matches[1])=$(New-Secret $secretKeys[$Matches[1]])"
     }
+    return $line
+}
+
+function Write-Utf8Lf([string]$path, [string[]]$lines) {
     # UTF-8 sin BOM y con LF, para que lo lean bien Docker y Linux.
     $utf8 = New-Object System.Text.UTF8Encoding $false
-    [System.IO.File]::WriteAllText($envPath, (($lines -join "`n") + "`n"), $utf8)
+    [System.IO.File]::WriteAllText($path, (($lines -join "`n") + "`n"), $utf8)
+}
+
+function Initialize-EnvFile {
+    $envPath = Join-Path $root '.env'
+    $example = Get-Content (Join-Path $root '.env.example')
+    if (-not (Test-Path $envPath)) {
+        Write-Host 'No existe .env: lo creo a partir de .env.example con secretos nuevos.' -ForegroundColor Yellow
+        Write-Utf8Lf $envPath ($example | ForEach-Object { Convert-EnvLine $_ })
+        return
+    }
+    # .env existente: agregar solo las variables nuevas, sin tocar las que ya estan.
+    $current = @(Get-Content $envPath)
+    $existing = @{}
+    foreach ($l in $current) { if ($l -match '^([A-Z0-9_]+)=') { $existing[$Matches[1]] = $true } }
+    $added = @()
+    foreach ($l in $example) {
+        if ($l -match '^([A-Z0-9_]+)=' -and -not $existing.ContainsKey($Matches[1])) {
+            $added += (Convert-EnvLine $l)
+        }
+    }
+    if ($added.Count -gt 0) {
+        $names = ($added | ForEach-Object { ($_ -split '=', 2)[0] }) -join ', '
+        Write-Host "Agrego a .env las variables nuevas: $names" -ForegroundColor Yellow
+        Write-Utf8Lf $envPath ($current + $added)
+    }
 }
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
@@ -75,7 +102,10 @@ Initialize-EnvFile
 
 # docker escribe su progreso en stderr: en PowerShell 5.1 no debe cortar el script.
 $ErrorActionPreference = 'Continue'
-$upArgs = @('up', '--build', '--remove-orphans')
+# --renew-anon-volumes: recrea el volumen anonimo de node_modules desde la imagen, asi
+# las dependencias nuevas de package.json aparecen sin pasos manuales. La base usa un
+# volumen con nombre (pgdata) y no se toca.
+$upArgs = @('up', '--build', '--remove-orphans', '--renew-anon-volumes')
 if ($Detach) { $upArgs += '--detach'; $upArgs += '--wait' }
 & docker @composeArgs @upArgs
 $code = $LASTEXITCODE

@@ -34,3 +34,6 @@ backups/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Especificación del TP: tiene datos personales y el repo es público
+docs/especificacion/*.pdf

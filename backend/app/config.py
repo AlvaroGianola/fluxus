@@ -2,8 +2,10 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MIN_SECRET_LEN = 32
 
 
 class Settings(BaseSettings):
@@ -12,6 +14,8 @@ class Settings(BaseSettings):
     app_env: str = "dev"
     app_version: str = "0.1.0"
     log_level: str = "INFO"
+    # URL pública del frontend: base de los enlaces que van por correo.
+    app_public_url: str = "http://localhost:5173"
 
     postgres_host: str = "db"
     postgres_port: int = 5432
@@ -23,7 +27,33 @@ class Settings(BaseSettings):
     # Si se define, tiene prioridad sobre las variables POSTGRES_*.
     database_url_override: str | None = None
 
+    # Seguridad
     jwt_secret: SecretStr = SecretStr("")
+    otp_secret: SecretStr = SecretStr("")
+    jwt_access_minutes: int = 15
+    refresh_days: int = 7
+    cookie_secure: bool = True
+    rate_limit_enabled: bool = True
+
+    # Correo
+    smtp_host: str = "mailpit"
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = "Fluxus <no-reply@fluxus.local>"
+    smtp_starttls: bool = False
+    smtp_timeout: int = 10
+
+    @model_validator(mode="after")
+    def _secretos_obligatorios(self) -> "Settings":
+        for nombre in ("jwt_secret", "otp_secret"):
+            valor = getattr(self, nombre).get_secret_value()
+            if len(valor) < MIN_SECRET_LEN:
+                raise ValueError(
+                    f"{nombre.upper()} debe tener al menos {MIN_SECRET_LEN} caracteres "
+                    "(scripts/dev.ps1 lo genera solo)"
+                )
+        return self
 
     def _url(self, db: str) -> str:
         pwd = self.postgres_password.get_secret_value()
@@ -39,6 +69,10 @@ class Settings(BaseSettings):
     @property
     def test_database_url(self) -> str:
         return self._url(self.postgres_test_db)
+
+    @property
+    def is_dev(self) -> bool:
+        return self.app_env == "dev"
 
 
 @lru_cache
