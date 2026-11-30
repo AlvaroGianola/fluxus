@@ -1,0 +1,90 @@
+# Plan de acción — Fluxus autohosteado (Opción 2 Oracle + Opción 3 casa)
+
+_Versión 1.1 · 30/11/2026 · Estado: **aprobado** (D1–D9 confirmadas; ver `docs/adr/`)_
+
+## 1. Estado de partida
+- Sin código. La única base es la especificación del TP (Entrega Final v2.1): 15 casos de uso, 21 historias, 15 tablas, prototipos y la arquitectura de seguridad.
+- Equipo del autor: Windows x64.
+- Hosting: se descarta AWS. Se evalúan Oracle Cloud Always Free (ARM, 2 OCPU / 12 GB) y el autohosteo en casa con Cloudflare Tunnel.
+
+## 2. Cambios respecto del documento del TP
+| Del TP | Pasa a ser | Por qué |
+|---|---|---|
+| Lambda + API Gateway | Contenedor con FastAPI | Portable entre Oracle y casa |
+| RDS PostgreSQL | Postgres 16 en contenedor con volumen persistente | Gratis y portable |
+| SageMaker | Modelo de scikit-learn (`.joblib`) dentro de la API | Sin costo, menos piezas |
+| EventBridge + SNS | Scheduler (APScheduler) en el contenedor `worker` + correo SMTP | Ídem |
+| CloudFront + WAF + Route 53 | Oracle: Caddy (HTTPS automático) · Casa: Cloudflare Tunnel | Gratis, sin abrir puertos en casa |
+| KMS + Secrets Manager | `.env` fuera del repo + cifrado de disco + backups cifrados | Proporcional a una app de uso personal |
+| CloudTrail / GuardDuty | Tabla `auditoria` + logs estructurados | Ídem |
+| Tablas Transacción + Movimiento | Una sola tabla `movimiento` (D4) | Hoy duplican casi los mismos datos |
+| MAPE ≤ 15% | MAE en pesos como métrica principal; el MAPE se informa aparte (D5) | El MAPE se dispara con saldos cercanos a 0 |
+| Notificaciones push | Correo + alertas dentro de la app (D6) | No hay app nativa |
+
+Los casos de uso, las reglas de negocio y los criterios de aceptación se mantienen.
+
+## 3. Combinación de las opciones
+- **Casa (Opción 3):** desarrollo y staging; acceso desde el celular vía Cloudflare Tunnel.
+- **Oracle (Opción 2):** "producción" y demo del portfolio, siempre encendido.
+- **Si Oracle no tiene capacidad ARM:** casa pasa a ser la productiva. La decisión final sale de la Fase 1.
+
+```
+compose.yml (base): db (Postgres) · api (FastAPI) · worker · web (React estático)
+compose.dev.yml    → + mailpit (correo de prueba), hot reload
+compose.home.yml   → + cloudflared (túnel), sin puertos abiertos
+compose.oracle.yml → + caddy (HTTPS, puertos 80/443) + backup diario
+```
+
+## 4. Estructura del repo
+```
+fluxus/
+├── CLAUDE.md, ESTADO_PROYECTO.md, README.md
+├── docs/ (PLAN.md, adr/, especificacion/<PDF del TP>)
+├── .env.example, .gitignore, .gitattributes
+├── compose.yml, compose.dev.yml, compose.home.yml, compose.oracle.yml
+├── scripts/ (dev.ps1, test.ps1, seed-demo.ps1, deploy.sh, backup.sh, restore.sh)
+├── infra/ (caddy/Caddyfile, cloudflared/config.yml, oracle/setup-vm.sh)
+├── backend/
+│   ├── pyproject.toml, Dockerfile, alembic/
+│   ├── app/ (main, config, db, models/, schemas/, api/, services/,
+│   │        security/, ml/, jobs/, email/)
+│   └── tests/
+├── ml/ (data/, train_*.py, evaluate_*.py, models/)
+├── frontend/ (Vite + React + TS: pages/, components/, api/, hooks/, tests/)
+└── .github/workflows/ (ci.yml, release.yml)
+```
+Modelos de datos en `backend/app/models/`: usuario, cuenta, movimiento, categoria, regla_categorizacion, categorizacion_automatica, modelo_predictivo, proyeccion_mensual, escenario (+ movimientos del escenario), alerta, notificacion, auditoria.
+
+## 5. Fases
+Cada fase cierra con algo que funciona, tests en verde y `ESTADO_PROYECTO.md` actualizado.
+
+| Fase | Contenido | Casos de uso / historias | Criterio de cierre |
+|---|---|---|---|
+| 0 | Esqueleto: repo, compose base y dev, API `/health`, frontend en blanco, migración inicial, ADRs | — | `scripts/dev.ps1` levanta todo |
+| 1 | Prueba de despliegue en casa (túnel) y en Oracle (Caddy); imágenes multi-arquitectura; medición de latencia, RAM y mantenimiento | H0019 (parcial) | Tabla comparativa + decisión de cuál es el productivo |
+| 2 | Identidad: registro con validación por correo (24 h), login con OTP (10 min), bloqueo tras 5 intentos (15 min), JWT + refresh, rate limiting, RBAC, auditoría | CU-12, CU-13 · H0001, H0002 | Tests de todos los cursos alternativos |
+| 3 | Cuentas, movimientos, balances atómicos por cuenta y moneda, histórico con filtros, edición auditada, chequeo de propiedad | CU-01–04, 10, 11, 14 · H0003–H0005 | Registro en < 3 s; sin cambios parciales |
+| 4 | NLP: dataset sintético, entrenamiento versionado, reglas con prioridad, respaldo "Otros", reclasificación, import del CSV etiquetado a mano | CU-05 · H0006–H0008 | Precisión ≥ 85% sobre datos reales |
+| 5 | Proyección (1/3/6 meses, recurrentes, aviso de poco historial), job nocturno, motor de alertas con severidad, correo + app | CU-09, CU-06 · H0009–H0013 | Reporte de MAE y MAPE |
+| 6 | Simulador what-if sin tocar datos reales + recomendación del escenario con mayor saldo mínimo | CU-07 · H0014, H0015 | Respuesta en < 3 s |
+| 7 | Frontend completo según los prototipos + dashboard con aviso parcial si falla un servicio; E2E con Playwright | CU-08 · H0016–H0018 | Carga en < 5 s |
+| 8 | Baja de cuenta (contraseña + código; borrado y auditoría anonimizada) + modo demo con reset nocturno | CU-15 | Tests + demo funcionando |
+| 9 | CI/CD, deploy por SSH con rollback, backup cifrado fuera del servidor + restauración probada, checklist OWASP + ZAP | H0019–H0021 | App online en el entorno elegido |
+
+## 6. Riesgos
+| # | Riesgo | Prob. | Impacto | Mitigación |
+|---|---|---|---|---|
+| R1 | Sin capacidad ARM en Oracle, o rechazan el alta | Media | Medio | Se prueba en la Fase 1; alternativas: VM AMD micro o casa como productiva |
+| R2 | Oracle apaga instancias gratuitas que considera ociosas | Baja–media | Alto | Actividad del worker, backups diarios fuera del servidor, restauración probada |
+| R3 | La PC de casa se apaga o se reinicia (Windows Update, cortes) | Alta | Medio | Usarla para staging; inicio automático de Docker; `restart: unless-stopped` |
+| R4 | Incompatibilidades amd64/arm64 | Media | Medio | Build multi-arquitectura desde la Fase 1 |
+| R5 | WSL2 en Windows: rendimiento de archivos y finales de línea | Media | Bajo | `.gitattributes` con LF; validar en la Fase 0 |
+| R6 | Correos en spam o rechazados | Media | Medio | Dominio propio con SPF/DKIM y proveedor transaccional |
+| R7 | Pocos datos reales para la NLP y la proyección | Alta | Medio | Sintéticos + varios meses de movimientos propios; métricas honestas |
+| R8 | Fuga de datos financieros reales | Baja | Alto | Postgres nunca expuesto, cifrado de disco, secretos fuera del repo, demo separado, revisión en la Fase 9 |
+| R9 | Que el plan crezca más allá del MVP | Media | Medio | Cambios de alcance registrados y aprobados antes de hacerlos |
+
+## 7. Prerequisitos del usuario
+1. Aprobar este plan y las decisiones D1–D9 (`ESTADO_PROYECTO.md`).
+2. Tener Docker Desktop (WSL2), Git y una cuenta de GitHub.
+3. Para la Fase 1: cuenta de Oracle Cloud (el alta la hace el usuario), dominio (para el túnel y el correo) y proveedor de correo.

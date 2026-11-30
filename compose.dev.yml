@@ -1,0 +1,40 @@
+# Overlay de desarrollo: hot reload, mailpit y puertos solo en 127.0.0.1.
+# Polling activado porque los archivos se montan desde Windows (riesgo R5).
+
+services:
+  api:
+    build:
+      target: dev
+    image: fluxus/backend:dev
+    volumes:
+      - ./backend:/app
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    build:
+      target: dev
+    image: fluxus/backend:dev
+    volumes:
+      - ./backend:/app
+
+  web:
+    build:
+      target: dev
+    image: fluxus/web:dev
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      VITE_API_PROXY: http://api:8000
+      VITE_POLLING: "true"
+    ports:
+      - "127.0.0.1:5173:5173"
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped

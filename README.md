@@ -1,0 +1,46 @@
+# Fluxus
+
+App web de finanzas personales: carga de movimientos, categorización automática de gastos (NLP), proyección del saldo de cierre de mes, alertas de quiebre de caja y un simulador what-if.
+
+Proyecto personal y de portfolio, autohosteado (Oracle Cloud Always Free y/o una PC con Docker). Ver [`docs/PLAN.md`](docs/PLAN.md) y [`ESTADO_PROYECTO.md`](ESTADO_PROYECTO.md).
+
+## Stack
+- **Backend:** Python 3.12 · FastAPI · SQLAlchemy 2 · Alembic · Pydantic v2 · uv
+- **ML:** scikit-learn
+- **Frontend:** React · Vite · TypeScript
+- **Base de datos:** PostgreSQL 16
+- **Orquestación:** Docker Compose (`compose.yml` + overlays)
+
+## Requisitos
+- Docker Desktop con WSL2 (abierto y corriendo)
+- Git
+- PowerShell
+
+## Desarrollo
+```powershell
+./scripts/dev.ps1          # levanta todo (crea .env la primera vez)
+./scripts/dev.ps1 -Down    # apaga los contenedores
+./scripts/dev.ps1 -Reset   # apaga y BORRA la base local (pide confirmación)
+./scripts/test.ps1         # lint + tests de backend y frontend
+```
+
+| Servicio | URL |
+|---|---|
+| Web (Vite) | http://localhost:5173 |
+| API | http://localhost:8000/api/health · docs en http://localhost:8000/api/docs |
+| Mailpit (correo de prueba) | http://localhost:8025 |
+
+Postgres no publica puertos: solo es accesible desde la red interna de Compose.
+
+## Estructura
+```
+backend/    API FastAPI, worker, migraciones Alembic, tests
+frontend/   React + Vite + TS (nginx en producción)
+ml/         entrenamiento y modelos
+infra/      configuración de Postgres, Caddy, cloudflared
+scripts/    dev.ps1, test.ps1 (y scripts de servidor en fases siguientes)
+docs/       plan, ADRs y especificación del TP
+```
+
+## Datos
+Nunca se commitean datos financieros reales. Los tests y la demo usan datos sintéticos.

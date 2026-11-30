@@ -1,0 +1,45 @@
+:root {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #0f172a;
+  background: #f8fafc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color: #e2e8f0;
+    background: #0f172a;
+  }
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 32rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+}
+h1 {
+  color: #0f766e;
+  margin-bottom: 0.25rem;
+}
+.status {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.pill {
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.ok {
+  background: #ccfbf1;
+  color: #115e59;
+}
+.error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.loading {
+  background: #e2e8f0;
+  color: #334155;
+}

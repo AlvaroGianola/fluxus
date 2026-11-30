@@ -1,0 +1,67 @@
+# Servicios base de Fluxus. Se combina con un overlay por entorno:
+#   dev:    docker compose -f compose.yml -f compose.dev.yml up
+#   home:   compose.home.yml   (Fase 1, Cloudflare Tunnel)
+#   oracle: compose.oracle.yml (Fase 1, Caddy + HTTPS)
+# La base nunca publica puertos.
+
+name: fluxus
+
+x-backend: &backend
+  build:
+    context: ./backend
+    target: prod
+  image: ${FLUXUS_REGISTRY:-fluxus}/backend:${FLUXUS_TAG:-local}
+  env_file: .env
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/live', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.jobs.worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy # la API aplica las migraciones al arrancar
+
+  web:
+    build:
+      context: ./frontend
+      target: prod
+    image: ${FLUXUS_REGISTRY:-fluxus}/web:${FLUXUS_TAG:-local}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
