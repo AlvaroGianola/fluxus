@@ -44,7 +44,7 @@ export function setAccessToken(token: string | null): void {
 }
 
 interface Opciones {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   body?: unknown
   auth?: boolean
 }
@@ -138,6 +138,125 @@ export async function getHealth(): Promise<Health> {
     if (e instanceof ApiError && e.status === 503 && e.body) return e.body as unknown as Health
     throw e
   }
+}
+
+// ---- Finanzas (Fase 3)
+export type Moneda = 'ARS' | 'USD' | 'EUR'
+export type TipoCuenta =
+  | 'CAJA_AHORRO'
+  | 'CUENTA_CORRIENTE'
+  | 'TARJETA_CREDITO'
+  | 'TARJETA_DEBITO'
+  | 'OTRA'
+export type TipoMovimiento = 'INGRESO' | 'GASTO' | 'AJUSTE'
+
+export interface Saldo {
+  moneda: Moneda
+  saldo: string
+}
+
+export interface Cuenta {
+  id: string
+  alias: string
+  tipo: TipoCuenta
+  moneda: Moneda
+  es_principal: boolean
+  activa: boolean
+  saldos: Saldo[]
+}
+
+export interface Categoria {
+  id: string
+  nombre: string
+  descripcion: string | null
+  color: string | null
+  es_sistema: boolean
+}
+
+export interface Movimiento {
+  id: string
+  tipo: TipoMovimiento
+  monto: string
+  moneda: Moneda
+  fecha: string
+  descripcion: string | null
+  cuenta_id: string
+  cuenta_alias: string
+  categoria_id: string | null
+  categoria_nombre: string | null
+  origen: string
+  estado: string
+}
+
+export interface NuevoMovimiento {
+  tipo: 'INGRESO' | 'GASTO'
+  cuenta_id: string
+  monto: string
+  moneda?: Moneda
+  descripcion?: string
+  categoria_id?: string
+  fecha?: string
+  confirmar_retroactivo?: boolean
+}
+
+export interface Historico {
+  items: Movimiento[]
+  total: number
+  limite: number
+  desplazamiento: number
+  mensaje: string | null
+}
+
+export interface Balance {
+  por_moneda: Saldo[]
+  por_cuenta: { cuenta_id: string; alias: string; tipo: TipoCuenta; es_principal: boolean; saldos: Saldo[] }[]
+}
+
+export type FiltrosHistorico = Partial<{
+  desde: string
+  hasta: string
+  tipo: string
+  cuenta_id: string
+  categoria_id: string
+  limite: number
+  desplazamiento: number
+}>
+
+function query(filtros: FiltrosHistorico): string {
+  const p = new URLSearchParams()
+  for (const [k, v] of Object.entries(filtros)) if (v !== undefined && v !== '') p.set(k, String(v))
+  const s = p.toString()
+  return s ? `?${s}` : ''
+}
+
+export const finanzas = {
+  cuentas: () => apiAuth<Cuenta[]>('/cuentas'),
+  crearCuenta: (datos: {
+    alias: string
+    tipo: TipoCuenta
+    moneda: Moneda
+    es_principal?: boolean
+    saldo_inicial?: string
+  }) => apiAuth<{ mensaje: string; cuenta: Cuenta }>('/cuentas', { method: 'POST', body: datos }),
+  actualizarCuenta: (id: string, datos: { alias?: string; es_principal?: boolean }) =>
+    apiAuth<{ mensaje: string; cuenta: Cuenta }>(`/cuentas/${id}`, { method: 'PATCH', body: datos }),
+  eliminarCuenta: (id: string) =>
+    apiAuth<{ mensaje: string }>(`/cuentas/${id}`, { method: 'DELETE' }),
+  categorias: () => apiAuth<Categoria[]>('/categorias'),
+  registrar: (datos: NuevoMovimiento) =>
+    apiAuth<{ mensaje: string; advertencia: string | null; saldo_resultante: string; movimiento: Movimiento }>(
+      '/movimientos',
+      { method: 'POST', body: datos },
+    ),
+  historico: (filtros: FiltrosHistorico = {}) => apiAuth<Historico>(`/movimientos${query(filtros)}`),
+  modificar: (id: string, cambios: Partial<Omit<NuevoMovimiento, 'confirmar_retroactivo'>>) =>
+    apiAuth<{ mensaje: string; movimiento: Movimiento }>(`/movimientos/${id}`, {
+      method: 'PATCH',
+      body: cambios,
+    }),
+  eliminar: (id: string) =>
+    apiAuth<{ mensaje: string }>(`/movimientos/${id}`, { method: 'DELETE' }),
+  balances: () => apiAuth<Balance>('/balances'),
 }
 
 export function mensajeDeError(e: unknown): string {

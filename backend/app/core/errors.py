@@ -39,15 +39,23 @@ def _app_error_handler(_request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def _mensaje_validacion(metodo: str, path: str) -> str:
+    """Mensaje del caso de uso que corresponde a cada formulario (o uno genérico)."""
+    if path.endswith("/auth/registro"):
+        return mensajes.REGISTRO_DATOS_INVALIDOS  # CU-12 A1
+    if path.endswith("/movimientos") and metodo == "POST":
+        return mensajes.MOVIMIENTO_DATOS_INVALIDOS  # CU-01 alternativo
+    if "/movimientos/" in path and metodo == "PATCH":
+        return mensajes.MODIFICAR_DATOS_INVALIDOS  # CU-14 A1
+    if "/cuentas" in path and metodo in ("POST", "PATCH"):
+        return mensajes.CUENTA_DATOS_INVALIDOS
+    return mensajes.DATOS_INVALIDOS
+
+
 def _validation_handler(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, RequestValidationError):  # pragma: no cover
         raise exc
-    # En el registro se usa el mensaje del CU-12 (A1); en el resto, uno genérico.
-    mensaje = (
-        mensajes.REGISTRO_DATOS_INVALIDOS
-        if request.url.path.endswith("/auth/registro")
-        else mensajes.DATOS_INVALIDOS
-    )
+    mensaje = _mensaje_validacion(request.method, request.url.path)
     # Solo se devuelven los nombres de los campos, nunca los valores enviados.
     campos = sorted({".".join(str(p) for p in e["loc"][1:]) for e in exc.errors()})
     return JSONResponse(

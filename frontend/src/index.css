@@ -90,3 +90,53 @@ button.secundario { background: transparent; color: #0f766e; border: 1px solid #
 .requisitos { margin: -0.4rem 0 0; padding-left: 1.2rem; font-size: 0.85rem; color: #64748b; }
 .requisitos .cumple { color: #0f766e; }
 .requisitos .cumple::marker { content: '✓ '; }
+
+/* --- Fase 3: páginas financieras --- */
+.barra nav { display: flex; gap: 1rem; }
+.barra nav a.active, .barra a.derecha.active { font-weight: 700; color: #0f766e; }
+.barra .derecha { margin-left: auto; }
+.pagina { max-width: 60rem; margin: 2rem auto; padding: 0 1rem; display: flex; flex-direction: column; gap: 1rem; }
+h2 { font-size: 1.1rem; margin: 0.5rem 0; }
+select {
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #94a3b8;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+}
+select option { color: #0f172a; }
+.grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.9rem; align-items: end; }
+.grilla .ancho { grid-column: 1 / -1; }
+.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.6rem; align-items: end; }
+.check { flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 400; }
+.selector { display: flex; gap: 0.6rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid #cbd5e1; vertical-align: top; }
+th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.negativo { color: #b91c1c; }
+.positivo { color: #15803d; }
+.chip { font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 999px; background: #ccfbf1; color: #115e59; }
+.acciones { white-space: nowrap; text-align: right; }
+button.link { background: none; border: 0; color: #0f766e; padding: 0 0.3rem; text-decoration: underline; }
+button.link.peligro { color: #b91c1c; }
+.totales { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: baseline; margin: 0; }
+.total { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nota { color: #64748b; font-size: 0.85rem; }
+.accesos { display: flex; flex-wrap: wrap; gap: 1rem; }
+.paginado { display: flex; gap: 1rem; align-items: center; justify-content: center; }
+.edicion { padding: 0.5rem 0; }
+.botones { display: flex; gap: 0.6rem; }
+@media (max-width: 40rem) {
+  .barra { flex-wrap: wrap; }
+  table { font-size: 0.85rem; }
+}
+
+/* Enlaces legibles en claro y oscuro */
+a { color: #0f766e; }
+@media (prefers-color-scheme: dark) {
+  a, button.link { color: #2dd4bf; }
+  .barra nav a.active, .barra a.derecha.active, .marca { color: #2dd4bf !important; }
+  .barra a { color: #e2e8f0; }
+}

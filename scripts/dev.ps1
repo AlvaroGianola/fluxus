@@ -38,6 +38,10 @@ function New-Secret([int]$Bytes = 32) {
 $secretKeys = @{ 'POSTGRES_PASSWORD' = 32; 'JWT_SECRET' = 48; 'OTP_SECRET' = 48 }
 
 function Convert-EnvLine([string]$line) {
+    # Contrasena del usuario sintetico: debe cumplir la politica (mayuscula, minuscula, numero).
+    if ($line -match '^DEV_SEED_PASSWORD=') {
+        return "DEV_SEED_PASSWORD=Fx$(New-Secret 8)7"
+    }
     if ($line -match '^([A-Z0-9_]+)=' -and $secretKeys.ContainsKey($Matches[1])) {
         return "$($Matches[1])=$(New-Secret $secretKeys[$Matches[1]])"
     }

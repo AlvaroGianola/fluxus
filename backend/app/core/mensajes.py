@@ -56,3 +56,70 @@ SIN_PERMISO = "No tenés permiso para realizar esta acción."
 # Genéricos
 DATOS_INVALIDOS = "Los datos enviados no son válidos."
 DEMASIADAS_SOLICITUDES = "Demasiadas solicitudes. Esperá un momento e intentá de nuevo."
+
+# CU-01 / CU-02 / CU-03 — Registrar movimientos
+MOVIMIENTO_DATOS_INVALIDOS = (  # CU-01 curso alternativo
+    "Existen datos inválidos o incompletos. Verifique la información ingresada"
+)
+MONTO_INVALIDO = (  # CU-02 A1 / CU-03 A1
+    "El monto ingresado no es válido. Debe ser un valor numérico mayor a cero."
+)
+INGRESO_CUENTA_NO_DISPONIBLE = (  # CU-02 A2
+    "La cuenta seleccionada no está disponible. Por favor seleccione otra cuenta."
+)
+GASTO_ORIGEN_NO_DISPONIBLE = (  # CU-03 A3
+    "El origen seleccionado no está disponible. Por favor seleccione otro origen."
+)
+INGRESO_OK = "El ingreso fue registrado exitosamente."  # CU-02
+GASTO_OK = "El gasto fue registrado exitosamente."  # CU-03
+AJUSTE_OK = "El ajuste fue registrado exitosamente."
+ADVERTENCIA_SALDO_INSUFICIENTE = (  # CU-03 A2
+    "Advertencia: esta operación dejará su cuenta con saldo insuficiente."
+)
+RETROACTIVO_SIN_CONFIRMAR = (
+    "La fecha es anterior a hoy. Confirmá que querés registrar un movimiento retroactivo."
+)
+FECHA_FUTURA = "La fecha del movimiento no puede ser futura."
+
+# CU-04 — Actualizar balance
+BALANCE_ERROR = (  # CU-04 A1
+    "No fue posible actualizar el balance. Se registró el incidente para revisión."
+)
+
+# CU-10 / CU-11 — Consultas
+BALANCE_CONSULTA_ERROR = (  # CU-10 A1
+    "No fue posible obtener la información de balance en este momento. Por favor intente "
+    "nuevamente."
+)
+HISTORICO_SIN_RESULTADOS = (  # CU-11 A1
+    "No se encontraron movimientos que coincidan con los criterios de búsqueda seleccionados."
+)
+
+# CU-14 — Modificar movimiento
+MODIFICAR_DATOS_INVALIDOS = (  # CU-14 A1
+    "Los datos ingresados no son válidos. Verifique el monto y los campos requeridos."
+)
+MOVIMIENTO_NO_ENCONTRADO = (  # CU-14 A2
+    "El movimiento seleccionado no existe o no está disponible."
+)
+MODIFICAR_ERROR_PERSISTENCIA = (  # CU-14 A3
+    "No fue posible guardar los cambios. No se aplicaron modificaciones parciales. Por favor "
+    "intente nuevamente."
+)
+MODIFICAR_SIN_CAMBIOS = (  # CU-14 A4
+    "No se detectaron modificaciones respecto al estado original del movimiento."
+)
+MODIFICAR_OK = "El movimiento fue actualizado exitosamente."  # CU-14
+ELIMINAR_OK = "El movimiento fue eliminado y el balance se recalculó."
+
+# Cuentas (gestión agregada; el TP no tiene CU propio)
+CUENTA_CREADA = "La cuenta fue creada exitosamente."
+CUENTA_ACTUALIZADA = "La cuenta fue actualizada."
+CUENTA_ELIMINADA = "La cuenta fue eliminada."
+CUENTA_ARCHIVADA = "La cuenta fue archivada. Sus movimientos se conservan en el histórico."
+CUENTA_NO_ENCONTRADA = "La cuenta seleccionada no existe o no está disponible."
+CUENTA_CON_SALDO = (
+    "La cuenta tiene saldo distinto de cero. Registrá un ajuste para dejarla en cero antes "
+    "de archivarla."
+)
+CUENTA_DATOS_INVALIDOS = "Los datos de la cuenta no son válidos. Verifique alias, tipo y moneda."

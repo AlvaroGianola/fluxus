@@ -1,0 +1,141 @@
+"""Esquemas de cuentas, movimientos, histórico y balances.
+
+Los montos salen como texto ("1234.50") para no perder precisión en JSON. Al entrar
+se aceptan número o texto y los valida el servicio (mensajes del TP).
+"""
+
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, StrictStr
+
+# Estrictos: un booleano no se convierte en 1 ni en "True".
+MontoIn = StrictStr | StrictInt | StrictFloat
+
+
+class SaldoOut(BaseModel):
+    moneda: str
+    saldo: Decimal
+
+
+# ------------------------------------------------------------------ cuentas
+class CuentaIn(BaseModel):
+    alias: str = Field(max_length=200)
+    tipo: str = Field(max_length=30)
+    moneda: str = Field(max_length=10)
+    es_principal: bool = False
+    saldo_inicial: MontoIn | None = None
+
+
+class CuentaPatch(BaseModel):
+    alias: str | None = Field(default=None, max_length=200)
+    es_principal: bool | None = None
+
+
+class CuentaOut(BaseModel):
+    id: uuid.UUID
+    alias: str
+    tipo: str
+    moneda: str
+    es_principal: bool
+    activa: bool
+    saldos: list[SaldoOut]
+
+
+class CuentaRespuesta(BaseModel):
+    mensaje: str
+    cuenta: CuentaOut
+
+
+class CategoriaOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    nombre: str
+    descripcion: str | None
+    color: str | None
+    es_sistema: bool
+
+
+# ------------------------------------------------------------------ movimientos
+class MovimientoIn(BaseModel):
+    tipo: str = Field(max_length=20)
+    cuenta_id: uuid.UUID
+    monto: MontoIn
+    moneda: str | None = Field(default=None, max_length=10)
+    descripcion: str | None = Field(default=None, max_length=500)
+    categoria_id: uuid.UUID | None = None
+    fecha: datetime | None = None
+    confirmar_retroactivo: bool = False
+
+
+class MovimientoPatch(BaseModel):
+    tipo: str | None = Field(default=None, max_length=20)
+    cuenta_id: uuid.UUID | None = None
+    monto: MontoIn | None = None
+    moneda: str | None = Field(default=None, max_length=10)
+    descripcion: str | None = Field(default=None, max_length=500)
+    fecha: datetime | None = None
+    categoria_id: uuid.UUID | None = None
+
+
+class MovimientoOut(BaseModel):
+    id: uuid.UUID
+    tipo: str
+    monto: Decimal
+    moneda: str
+    fecha: datetime
+    descripcion: str | None
+    cuenta_id: uuid.UUID
+    cuenta_alias: str
+    categoria_id: uuid.UUID | None
+    categoria_nombre: str | None
+    origen: str
+    estado: str
+    creado: datetime
+    actualizado: datetime
+
+
+class RegistroMovimientoOut(BaseModel):
+    mensaje: str
+    advertencia: str | None
+    saldo_resultante: Decimal
+    movimiento: MovimientoOut
+
+
+class MovimientoRespuesta(BaseModel):
+    mensaje: str
+    movimiento: MovimientoOut
+
+
+class HistoricoOut(BaseModel):
+    items: list[MovimientoOut]
+    total: int
+    limite: int
+    desplazamiento: int
+    mensaje: str | None = None
+
+
+class FiltrosQuery(BaseModel):
+    desde: date | None = None
+    hasta: date | None = None
+    tipo: str | None = None
+    cuenta_id: uuid.UUID | None = None
+    categoria_id: uuid.UUID | None = None
+    limite: int = Field(default=50, ge=1, le=100)
+    desplazamiento: int = Field(default=0, ge=0)
+
+
+# ------------------------------------------------------------------ balances
+class BalanceCuentaOut(BaseModel):
+    cuenta_id: uuid.UUID
+    alias: str
+    tipo: str
+    es_principal: bool
+    saldos: list[SaldoOut]
+
+
+class BalanceOut(BaseModel):
+    por_moneda: list[SaldoOut]
+    por_cuenta: list[BalanceCuentaOut]

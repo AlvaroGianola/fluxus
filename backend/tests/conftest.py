@@ -51,12 +51,18 @@ def _esquema() -> None:
 
 @pytest.fixture(autouse=True)
 def _base_limpia() -> Iterator[None]:
-    """Cada test arranca con todas las tablas vacías."""
+    """Cada test arranca con las tablas vacías, salvo las categorías del sistema.
+
+    Se usa DELETE en orden de dependencias (no TRUNCATE ... CASCADE, que vaciaría también
+    `categoria` por su FK a usuario y borraría las categorías que crea la migración).
+    """
     yield
-    tablas = ", ".join(t.name for t in Base.metadata.sorted_tables)
-    if tablas:
-        with get_engine().begin() as conn:
-            conn.execute(text(f"TRUNCATE {tablas} RESTART IDENTITY CASCADE"))
+    with get_engine().begin() as conn:
+        for tabla in reversed(Base.metadata.sorted_tables):
+            if tabla.name == "categoria":
+                conn.execute(text("DELETE FROM categoria WHERE NOT es_sistema"))
+            else:
+                conn.execute(tabla.delete())
 
 
 # ------------------------------------------------------------------ dobles
@@ -171,3 +177,55 @@ class Flujo:
 @pytest.fixture
 def flujo(client: TestClient, mailer: FakeMailer) -> Flujo:
     return Flujo(client, mailer)
+
+
+# ------------------------------------------------------------------ helpers financieros
+@dataclass
+class Api:
+    """Cliente autenticado para los endpoints financieros."""
+
+    client: TestClient
+    headers: dict
+
+    def get(self, path: str, **kw):
+        return self.client.get(f"/api{path}", headers=self.headers, **kw)
+
+    def post(self, path: str, json: dict | None = None):
+        return self.client.post(f"/api{path}", json=json, headers=self.headers)
+
+    def patch(self, path: str, json: dict):
+        return self.client.patch(f"/api{path}", json=json, headers=self.headers)
+
+    def delete(self, path: str):
+        return self.client.delete(f"/api{path}", headers=self.headers)
+
+    def cuenta(self, alias="Caja", tipo="CAJA_AHORRO", moneda="ARS", **extra) -> dict:
+        r = self.post("/cuentas", {"alias": alias, "tipo": tipo, "moneda": moneda, **extra})
+        assert r.status_code == 201, r.text
+        return r.json()["cuenta"]
+
+    def mov(self, tipo: str, cuenta_id: str, monto, **extra):
+        return self.post(
+            "/movimientos", {"tipo": tipo, "cuenta_id": cuenta_id, "monto": monto, **extra}
+        )
+
+    def saldos(self, cuenta_id: str) -> dict[str, str]:
+        r = self.get("/cuentas", params={"incluir_archivadas": True})
+        cuenta = next(c for c in r.json() if c["id"] == cuenta_id)
+        return {s["moneda"]: s["saldo"] for s in cuenta["saldos"]}
+
+    def categoria(self, nombre: str) -> str:
+        return next(c["id"] for c in self.get("/categorias").json() if c["nombre"] == nombre)
+
+
+@pytest.fixture
+def api(flujo: Flujo) -> Api:
+    sesion = flujo.sesion("ana@example.com")
+    return Api(flujo.client, {"Authorization": f"Bearer {sesion['access_token']}"})
+
+
+@pytest.fixture
+def otro(flujo: Flujo, api: Api) -> Api:
+    """Un segundo usuario, para probar el chequeo de propiedad."""
+    sesion = flujo.sesion("beto@example.com")
+    return Api(flujo.client, {"Authorization": f"Bearer {sesion['access_token']}"})

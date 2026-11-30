@@ -96,7 +96,10 @@ describe('LoginPage (CU-13)', () => {
   })
 
   it('recupera la sesión con la cookie de refresh (una sola llamada)', async () => {
-    const fetchMock = mockApi({ 'POST /auth/refresh': { status: 200, body: SESION } })
+    const fetchMock = mockApi({
+      'POST /auth/refresh': { status: 200, body: SESION },
+      'GET /balances': { status: 200, body: { por_moneda: [], por_cuenta: [] } },
+    })
     renderApp('/')
     expect(await screen.findByText('Hola, Ana')).toBeInTheDocument()
     const refreshes = fetchMock.mock.calls.filter(([u]) => u === '/api/auth/refresh')

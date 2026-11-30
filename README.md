@@ -22,6 +22,7 @@ Proyecto personal y de portfolio, autohosteado (Oracle Cloud Always Free y/o una
 ./scripts/dev.ps1 -Down    # apaga los contenedores
 ./scripts/dev.ps1 -Reset   # apaga y BORRA la base local (pide confirmación)
 ./scripts/test.ps1         # lint + tests de backend y frontend
+./scripts/seed-dev.ps1     # carga datos SINTÉTICOS (usuario dev@example.com, clave en .env)
 ```
 
 | Servicio | URL |
