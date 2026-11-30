@@ -1,12 +1,14 @@
 # ESTADO_PROYECTO.md — Fluxus
 
-_Última actualización: 30/11/2026 · Sesión 2 (Fases 0, 2 y 3)_
+_Última actualización: 30/11/2026 · Sesión 2 (Fases 0, 2, 3 y rediseño de UI)_
 
 ## Estado general
-**Fase actual:** Fase 3 (cuentas, movimientos y balances) **terminada**, con los tests en verde. **Todavía no tiene commit:** se espera el OK del usuario.
+**Último trabajo:** rediseño de la UI según los prototipos del PDF y casos de uso agregados (CU-16, CU-17, CU-18 y reenvío del código), con los tests en verde (ADR-0012). **Todavía no tiene commit:** se espera el OK del usuario.
 
 - Fase 0: terminada (commit `ade3125`).
 - Fase 2: terminada (commit `cffa99e`, en `origin/main`, CI de GitHub en verde).
+- Fase 3: terminada (commit `3ce751e`, todavía no subido a `origin`).
+- **Parte visual de la Fase 7: adelantada** (ADR-0012). La Fase 7 queda reducida a las tarjetas prospectivas, el centro de alertas, el simulador y las pruebas E2E.
 - **Fase 1: diferida** por decisión del usuario. Se desarrolla e itera en local; el usuario se encarga más adelante del despliegue.
 - **Próxima:** Fase 4 (NLP: categorización automática, CU-05 · H0006–H0008). Hay que planificarla y esperar la aprobación.
 
@@ -55,6 +57,54 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
   - Seed cargado y saldos de las 3 cuentas consistentes con sus movimientos.
   - En el navegador: login con el usuario sintético, totales correctos, histórico con filtros combinados, edición de un monto con el balance recalculado (+$100 reflejado en Visa y en el total).
 
+### Sesión 2 — Rediseño de UI y casos agregados (ADR-0012)
+- **Pedido del usuario:** la UI no respetaba los prototipos del PDF. Además autorizó agregar "Olvidé mi contraseña" y los casos de uso que hicieran falta, y revisar las decisiones.
+- **Prototipos analizados:** pp. 99–106 (Login, Dashboard 1 y 2, Simulador, Alertas y Movimientos), extraídos con pymupdf a imágenes en el scratchpad.
+- **Frontend:**
+  - Sistema de diseño en `index.css`, con los tokens de los prototipos, la fuente Inter servida desde la app y los íconos lucide.
+  - `AppLayout` con la barra lateral y la barra superior (buscador, moneda, usuario). Es responsive, con menú hamburguesa.
+  - `AuthLayout` en dos columnas.
+  - Dashboard con indicadores, gráfico de evolución en SVG, torta de categorías, saldo por cuenta, movimientos recientes y avisos parciales.
+  - Movimientos con indicadores del filtro, filtros avanzados con chips, tabla, exportar CSV y panel lateral de alta y edición.
+  - Configuración con Perfil, Seguridad y Cuentas.
+  - Recuperar y restablecer contraseña, y reenviar el código en el login.
+- **Backend:**
+  - **Casos de uso agregados:** CU-16 recuperar contraseña (`/auth/recuperar` y `/auth/recuperar/confirmar`), CU-17 cambiar contraseña (`/auth/password`) y CU-18 perfil (`PATCH /me`).
+  - **CU-13:** reenvío del código (`/auth/login/reenviar`).
+  - **Consultas:** `GET /resumen`, filtros `q` y `moneda` con los totales del histórico, y `GET /movimientos/exportar` en CSV.
+  - **Migración `0004`:** `token_verificacion.proposito`.
+- **Revisión de D1–D9:** se mantienen todas (justificado en el ADR-0012). Se ajustan dos cosas: el plan de fases (la Fase 7 queda reducida) y el modo oscuro, que pasa a tema claro único.
+- **Tests:** 174 de backend y 38 de frontend, todos en verde.
+- **Verificación visual** en el navegador a 1440 px y 375 px: login, verificación del código, dashboard, movimientos, panel lateral, configuración y menú en el celular.
+- **E2E real de la recuperación de contraseña** contra mailpit: el enlace llega, la contraseña vieja deja de servir y la nueva funciona.
+
+## Archivos creados o modificados (rediseño y casos agregados)
+- `docs/adr/0012-ux-ui-y-casos-agregados.md`.
+- `docs/PLAN.md`: tabla de cambios respecto del TP y nota en la Fase 7.
+- `backend/`:
+  - `alembic/versions/0004_recuperacion.py`.
+  - `app/models/auth.py`: `PropositoToken`.
+  - `app/services/auth.py`: recuperación, cambio de contraseña, perfil y reenvío del código.
+  - `app/services/movimientos.py`: `condiciones_de`, `q`, `moneda`, totales y exportación.
+  - `app/services/resumen.py` y `app/services/exportar.py`.
+  - `app/api/auth.py`, `app/api/me.py` y `app/api/movimientos.py`.
+  - `app/schemas/auth.py` y `app/schemas/finanzas.py`.
+  - `app/core/mensajes.py`, `app/core/rate_limit.py` y `app/email/plantillas.py`.
+  - `pyproject.toml`: ruff exime de S105 a `mensajes.py` y `rate_limit.py`.
+  - `tests/test_cuenta_usuario.py` y `tests/test_resumen_exportar.py`; `tests/test_migrations.py` pasa a la revisión `0004`.
+- `frontend/`:
+  - `package.json`: agrega lucide-react y @fontsource-variable/inter.
+  - `src/index.css`: reescrito.
+  - `src/App.tsx`: rutas, layouts y redirecciones.
+  - `src/layout/`: `AppLayout`, `AuthLayout` y `MonedaContext`.
+  - `src/components/`: `ui.tsx`, `graficos.tsx`, `MovimientoForm.tsx`, `RequisitosPassword.tsx` y `Aviso.tsx`.
+  - `src/pages/`: `DashboardPage`, `MovimientosPage`, `ConfiguracionPage` y `RecuperarPage`; se reescriben `LoginPage`, `RegistroPage`, `ActivarPage` y `HealthPage`.
+  - Se eliminaron `InicioPage`, `BalancesPage`, `CuentasPage`, `NuevoMovimientoPage` e `HistoricoPage`.
+  - `src/auth/`: `AuthContext` (agrega `actualizarUsuario`) y `RutaProtegida`.
+  - `src/api/client.ts`: endpoints nuevos y descarga autenticada del CSV.
+  - `src/utils/formato.ts`: formatos compacto y de fecha corta.
+  - Tests: `App.test.tsx` (nuevo), `LoginPage.test.tsx` y `test/utils.tsx`.
+
 ## Archivos creados o modificados (Fase 3)
 - Raíz:
   - `.env.example`: agrega `DEV_SEED_PASSWORD`.
@@ -86,7 +136,7 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
   - `test/utils.tsx`: el mock admite query string y agrega datos de sesión de ejemplo.
 
 ## Pendiente para el siguiente paso
-1. **Commit de la Fase 3 y push**, si el usuario lo aprueba.
+1. **Commit del rediseño y push** de las Fases 3 y UI, si el usuario lo aprueba.
 2. **Fase 4 (NLP, CU-05 · H0006–H0008):**
    - Leer CU-05 y las Tablas 6 y 7 (ReglaCategorizacion y CategorizacionAutomatica).
    - Plan: dataset sintético, TF-IDF + regresión logística, reglas con prioridad, respaldo en "Otros", reclasificación manual e importación del CSV etiquetado.
@@ -111,6 +161,12 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 | F3-8 | Retroactivos con confirmación; fechas futuras rechazadas; "hoy" en hora argentina |
 | F3-9 | Seed sintético solo en dev |
 | F3-10 | Montos en JSON como texto; entrada estricta (texto o número, nunca booleano); coma o punto decimal |
+| U-1 | La parte visual de la Fase 7 se adelanta: diseño tomado de los prototipos (ADR-0012) |
+| U-2 | CU-16, CU-17 y CU-18 agregados, más el reenvío del código en CU-13 |
+| U-3 | No se muestran datos inventados: Simulador y Alertas aparecen como "Pronto"; las tarjetas de riesgo y proyección llegan con las Fases 5 y 6 |
+| U-4 | Solo tema claro; gráficos en SVG propio; Inter servida desde la app; íconos lucide |
+| U-5 | CSV con `;`, coma decimal y BOM, con protección contra inyección de fórmulas |
+| U-6 | Restablecer la contraseña activa una cuenta pendiente; cambiarla cierra las otras sesiones |
 
 ## Errores conocidos / notas
 - **Docker Desktop está instalado por usuario** (`%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`). Una terminal vieja puede no encontrar `docker`.

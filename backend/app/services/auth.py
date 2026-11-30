@@ -19,6 +19,7 @@ from app.core.errors import AppError
 from app.email import plantillas
 from app.email.mailer import Mailer, MailerError
 from app.models import CodigoOtp, EstadoUsuario, SesionRefresh, TokenVerificacion, Usuario
+from app.models.auth import PropositoToken
 from app.security import tokens
 from app.security.passwords import cumple_politica, hash_password, verify_password
 from app.services.auditoria import auditar
@@ -29,6 +30,8 @@ MAX_INTENTOS = 5
 DURACION_BLOQUEO = timedelta(minutes=15)
 VIDA_ENLACE_ACTIVACION = timedelta(hours=24)
 VIDA_OTP = timedelta(minutes=10)
+VIDA_ENLACE_RECUPERACION = timedelta(minutes=30)
+MAX_REENVIOS_OTP = 3
 ENTIDAD = "usuario"
 
 
@@ -108,27 +111,47 @@ class ResultadoRegistro:
     correo_enviado: bool
 
 
-def _crear_y_enviar_enlace(
-    session: Session, usuario: Usuario, ahora: datetime, mailer: Mailer
+def _emitir_enlace(
+    session: Session,
+    usuario: Usuario,
+    ahora: datetime,
+    mailer: Mailer,
+    proposito: PropositoToken = PropositoToken.ACTIVACION,
 ) -> bool:
-    """Invalida los enlaces anteriores, crea uno nuevo y lo envía. True si se envió."""
+    """Invalida los enlaces anteriores del mismo propósito, crea uno nuevo y lo envía.
+
+    Devuelve True si el correo salió.
+    """
     session.execute(
         update(TokenVerificacion)
-        .where(TokenVerificacion.usuario_id == usuario.id, TokenVerificacion.usado_en.is_(None))
+        .where(
+            TokenVerificacion.usuario_id == usuario.id,
+            TokenVerificacion.proposito == proposito.value,
+            TokenVerificacion.usado_en.is_(None),
+        )
         .values(usado_en=ahora)
     )
     token = tokens.nuevo_token_opaco()
+    vida = (
+        VIDA_ENLACE_ACTIVACION
+        if proposito == PropositoToken.ACTIVACION
+        else VIDA_ENLACE_RECUPERACION
+    )
     session.add(
         TokenVerificacion(
             usuario_id=usuario.id,
+            proposito=proposito.value,
             token_hash=tokens.hash_token(token),
             creado=ahora,
-            expira=ahora + VIDA_ENLACE_ACTIVACION,
+            expira=ahora + vida,
         )
     )
     session.commit()
-    enlace = f"{get_settings().app_public_url.rstrip('/')}/activar?token={token}"
-    asunto, texto = plantillas.activacion(usuario.nombre, enlace)
+    base = get_settings().app_public_url.rstrip("/")
+    if proposito == PropositoToken.ACTIVACION:
+        asunto, texto = plantillas.activacion(usuario.nombre, f"{base}/activar?token={token}")
+    else:
+        asunto, texto = plantillas.recuperacion(usuario.nombre, f"{base}/restablecer?token={token}")
     try:
         mailer.enviar(usuario.email, asunto, texto)
     except MailerError:
@@ -184,7 +207,7 @@ def registrar(
         ip=ip,
     )
     # Paso 8 (si falla el envío: A3, la cuenta queda creada y se puede reenviar)
-    enviado = _crear_y_enviar_enlace(session, usuario, ahora, mailer)
+    enviado = _emitir_enlace(session, usuario, ahora, mailer)
     return ResultadoRegistro(usuario_id=usuario.id, correo_enviado=enviado)
 
 
@@ -207,14 +230,12 @@ def reenviar_activacion(
         ahora=ahora,
         ip=ip,
     )
-    _crear_y_enviar_enlace(session, usuario, ahora, mailer)
+    _emitir_enlace(session, usuario, ahora, mailer)
 
 
 def activar(session: Session, *, token: str, ahora: datetime, ip: str | None) -> None:
     """Pasos 9 y 10 del CU-12."""
-    registro = session.scalar(
-        select(TokenVerificacion).where(TokenVerificacion.token_hash == tokens.hash_token(token))
-    )
+    registro = _buscar_token(session, token, PropositoToken.ACTIVACION)
     if registro is None or registro.usado_en is not None:
         raise AppError(400, "ENLACE_INVALIDO", mensajes.ACTIVACION_INVALIDA)
     if registro.expira <= ahora:
@@ -469,3 +490,196 @@ def cerrar_sesion(
         ip=ip,
     )
     session.commit()
+
+
+# ---------------------------------------------------------------- utilidades de enlaces
+def _buscar_token(
+    session: Session, token: str, proposito: PropositoToken
+) -> TokenVerificacion | None:
+    return session.scalar(
+        select(TokenVerificacion).where(
+            TokenVerificacion.token_hash == tokens.hash_token(token),
+            TokenVerificacion.proposito == proposito.value,
+        )
+    )
+
+
+def _revocar_todas_las_sesiones(
+    session: Session, usuario_id: uuid.UUID, ahora: datetime, excepto_familia: uuid.UUID | None
+) -> None:
+    q = update(SesionRefresh).where(
+        SesionRefresh.usuario_id == usuario_id, SesionRefresh.revocado_en.is_(None)
+    )
+    if excepto_familia is not None:
+        q = q.where(SesionRefresh.familia != excepto_familia)
+    session.execute(q.values(revocado_en=ahora))
+
+
+def _validar_nueva_password(password: str, confirmacion: str) -> None:
+    if not cumple_politica(password) or password != confirmacion:
+        raise AppError(422, "DATOS_INVALIDOS", mensajes.PASSWORD_NO_CUMPLE)
+
+
+_ESTADOS_RECUPERABLES = (EstadoUsuario.ACTIVO.value, EstadoUsuario.PENDIENTE_VALIDACION.value)
+
+
+# ---------------------------------------------------------------- CU-16 (agregado)
+def solicitar_recuperacion(
+    session: Session, *, email: str, ahora: datetime, mailer: Mailer, ip: str | None
+) -> None:
+    """Envía el enlace de recuperación. Hacia afuera responde siempre igual."""
+    email_norm = normalizar_email(email)
+    usuario = _buscar_por_email(session, email_norm) if email_norm else None
+    if usuario is None or usuario.estado not in _ESTADOS_RECUPERABLES:
+        return
+    auditar(
+        session,
+        accion="RECUPERACION_SOLICITADA",
+        entidad=ENTIDAD,
+        entidad_id=usuario.id,
+        usuario_id=usuario.id,
+        ahora=ahora,
+        ip=ip,
+    )
+    _emitir_enlace(session, usuario, ahora, mailer, PropositoToken.RECUPERACION)
+
+
+def restablecer_password(
+    session: Session,
+    *,
+    token: str,
+    password: str,
+    password_confirmacion: str,
+    ahora: datetime,
+    ip: str | None,
+) -> None:
+    registro = _buscar_token(session, token, PropositoToken.RECUPERACION)
+    if registro is None or registro.usado_en is not None:
+        raise AppError(400, "ENLACE_INVALIDO", mensajes.RECUPERACION_INVALIDA)
+    if registro.expira <= ahora:
+        raise AppError(410, "ENLACE_VENCIDO", mensajes.RECUPERACION_VENCIDA)
+    usuario = registro.usuario
+    if usuario.estado not in _ESTADOS_RECUPERABLES:
+        raise AppError(400, "ENLACE_INVALIDO", mensajes.RECUPERACION_INVALIDA)
+    _validar_nueva_password(password, password_confirmacion)
+
+    registro.usado_en = ahora
+    usuario.password_hash = hash_password(password)
+    # Abrir el enlace prueba que el correo es suyo: una cuenta pendiente queda activa.
+    if usuario.estado == EstadoUsuario.PENDIENTE_VALIDACION.value:
+        usuario.estado = EstadoUsuario.ACTIVO.value
+    # El dueño recuperó el acceso: se levanta el bloqueo y se cierran las sesiones abiertas.
+    usuario.intentos_fallidos = 0
+    usuario.bloqueado_hasta = None
+    _revocar_todas_las_sesiones(session, usuario.id, ahora, excepto_familia=None)
+    auditar(
+        session,
+        accion="PASSWORD_RESTABLECIDA",
+        entidad=ENTIDAD,
+        entidad_id=usuario.id,
+        usuario_id=usuario.id,
+        ahora=ahora,
+        ip=ip,
+    )
+    session.commit()
+
+
+# ---------------------------------------------------------------- CU-17 / CU-18 (agregados)
+def cambiar_password(
+    session: Session,
+    *,
+    usuario: Usuario,
+    actual: str,
+    nueva: str,
+    confirmacion: str,
+    refresh_token: str | None,
+    ahora: datetime,
+    ip: str | None,
+) -> None:
+    """Cambia la contraseña y cierra las demás sesiones (se conserva la actual)."""
+    if not verify_password(usuario.password_hash, actual):
+        auditar(
+            session,
+            accion="PASSWORD_CAMBIO_FALLIDO",
+            entidad=ENTIDAD,
+            entidad_id=usuario.id,
+            usuario_id=usuario.id,
+            ahora=ahora,
+            ip=ip,
+        )
+        session.commit()
+        raise AppError(400, "PASSWORD_ACTUAL_INCORRECTA", mensajes.PASSWORD_ACTUAL_INCORRECTA)
+    _validar_nueva_password(nueva, confirmacion)
+    if verify_password(usuario.password_hash, nueva):
+        raise AppError(422, "PASSWORD_IGUAL", mensajes.PASSWORD_IGUAL)
+
+    familia_actual = None
+    if refresh_token:
+        sesion_actual = session.scalar(
+            select(SesionRefresh).where(
+                SesionRefresh.token_hash == tokens.hash_token(refresh_token),
+                SesionRefresh.usuario_id == usuario.id,
+            )
+        )
+        familia_actual = sesion_actual.familia if sesion_actual else None
+
+    usuario.password_hash = hash_password(nueva)
+    _revocar_todas_las_sesiones(session, usuario.id, ahora, excepto_familia=familia_actual)
+    auditar(
+        session,
+        accion="PASSWORD_CAMBIADA",
+        entidad=ENTIDAD,
+        entidad_id=usuario.id,
+        usuario_id=usuario.id,
+        ahora=ahora,
+        ip=ip,
+    )
+    session.commit()
+
+
+def actualizar_perfil(
+    session: Session, *, usuario: Usuario, nombre: str, ahora: datetime, ip: str | None
+) -> Usuario:
+    nombre = nombre.strip()
+    if not nombre or len(nombre) > 100:
+        raise AppError(422, "DATOS_INVALIDOS", mensajes.PERFIL_DATOS_INVALIDOS)
+    usuario.nombre = nombre
+    auditar(
+        session,
+        accion="PERFIL_MODIFICADO",
+        entidad=ENTIDAD,
+        entidad_id=usuario.id,
+        usuario_id=usuario.id,
+        ahora=ahora,
+        ip=ip,
+    )
+    session.commit()
+    session.refresh(usuario)
+    return usuario
+
+
+# ---------------------------------------------------------------- CU-13 (reenviar código)
+def reenviar_otp(
+    session: Session, *, desafio_id: uuid.UUID, ahora: datetime, mailer: Mailer, ip: str | None
+) -> None:
+    """Genera y envía un código nuevo para el mismo desafío (hasta 3 veces)."""
+    desafio = session.get(CodigoOtp, desafio_id)
+    if desafio is None or desafio.usado_en is not None:
+        raise AppError(401, "OTP_INVALIDO", mensajes.OTP_INVALIDO)
+    usuario = desafio.usuario
+    if _esta_bloqueado(usuario, ahora):
+        raise _error_bloqueo(usuario, ahora)
+    if desafio.reenvios >= MAX_REENVIOS_OTP:
+        raise AppError(429, "LIMITE_REENVIOS", mensajes.OTP_LIMITE_REENVIOS)
+    desafio.reenvios += 1
+    auditar(
+        session,
+        accion="OTP_REENVIADO",
+        entidad=ENTIDAD,
+        entidad_id=usuario.id,
+        usuario_id=usuario.id,
+        ahora=ahora,
+        ip=ip,
+        detalle={"reenvio": desafio.reenvios},
+    )
+    _enviar_otp(session, desafio, usuario, ahora, mailer)

@@ -109,22 +109,61 @@ class MovimientoRespuesta(BaseModel):
     movimiento: MovimientoOut
 
 
+class TotalesOut(BaseModel):
+    moneda: str
+    ingresos: Decimal
+    gastos: Decimal
+    neto: Decimal
+
+
 class HistoricoOut(BaseModel):
     items: list[MovimientoOut]
     total: int
     limite: int
     desplazamiento: int
+    totales: list[TotalesOut]
     mensaje: str | None = None
 
 
-class FiltrosQuery(BaseModel):
+class FiltrosBase(BaseModel):
     desde: date | None = None
     hasta: date | None = None
-    tipo: str | None = None
+    tipo: str | None = Field(default=None, max_length=20)
     cuenta_id: uuid.UUID | None = None
     categoria_id: uuid.UUID | None = None
+    moneda: str | None = Field(default=None, max_length=10)
+    q: str | None = Field(default=None, max_length=100)
+
+
+class FiltrosQuery(FiltrosBase):
     limite: int = Field(default=50, ge=1, le=100)
     desplazamiento: int = Field(default=0, ge=0)
+
+
+# ------------------------------------------------------------------ resumen (dashboard)
+class CategoriaGastoOut(BaseModel):
+    categoria_id: uuid.UUID | None
+    nombre: str
+    color: str | None
+    total: Decimal
+    porcentaje: Decimal
+
+
+class PuntoSaldoOut(BaseModel):
+    fecha: date
+    saldo: Decimal
+
+
+class ResumenOut(BaseModel):
+    moneda: str
+    monedas: list[str]
+    saldo_actual: Decimal
+    ingresos_mes: Decimal
+    gastos_mes: Decimal
+    neto_mes: Decimal
+    gastos_por_categoria: list[CategoriaGastoOut]
+    evolucion: list[PuntoSaldoOut]
+    recientes: list[MovimientoOut]
 
 
 # ------------------------------------------------------------------ balances

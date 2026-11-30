@@ -4,9 +4,9 @@ import { getHealth, type Health } from '../api/client.ts'
 type State = { kind: 'loading' } | { kind: 'ok'; health: Health } | { kind: 'down' }
 
 function Pill({ label, ok }: { label: string; ok: boolean | null }) {
-  const cls = ok === null ? 'loading' : ok ? 'ok' : 'error'
+  const cls = ok === null ? '' : ok ? 'ok' : 'peligro'
   const text = ok === null ? '…' : ok ? 'ok' : 'error'
-  return <span className={`pill ${cls}`}>{`${label} ${text}`}</span>
+  return <span className={`badge ${cls}`} style={{ fontSize: '0.85rem', padding: '0.3rem 0.8rem' }}>{`${label} ${text}`}</span>
 }
 
 export default function HealthPage() {
@@ -30,14 +30,21 @@ export default function HealthPage() {
   const db = state.kind === 'loading' ? null : state.kind === 'ok' && state.health.db === 'ok'
 
   return (
-    <main>
-      <h1>Fluxus</h1>
-      <p>Finanzas personales. Esqueleto de la Fase 0.</p>
-      <div className="status" aria-live="polite">
-        <Pill label="API" ok={api} />
-        <Pill label="DB" ok={db} />
-      </div>
-      {state.kind === 'ok' && <p>{`Versión ${state.health.version}`}</p>}
+    <main className="acceso" style={{ gridTemplateColumns: 'minmax(0, 440px)', justifyContent: 'center' }}>
+      <section className="acceso-card">
+        <div className="marca">
+          <span className="logo-f">F</span>
+          <span>
+            <span className="eyebrow">Fluxus</span>
+            <strong>Estado del servicio</strong>
+          </span>
+        </div>
+        <div className="fila" aria-live="polite">
+          <Pill label="API" ok={api} />
+          <Pill label="DB" ok={db} />
+        </div>
+        {state.kind === 'ok' && <p className="muted">{`Versión ${state.health.version}`}</p>}
+      </section>
     </main>
   )
 }

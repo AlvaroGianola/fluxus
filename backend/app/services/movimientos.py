@@ -263,23 +263,38 @@ class Filtros:
     tipo: str | None = None
     cuenta_id: uuid.UUID | None = None
     categoria_id: uuid.UUID | None = None
+    moneda: str | None = None
+    q: str | None = None  # búsqueda por texto en descripción o categoría
 
 
-def historico(
-    session: Session,
-    usuario_id: uuid.UUID,
-    filtros: Filtros,
-    *,
-    limite: int,
-    desplazamiento: int,
-) -> tuple[list[Movimiento], int]:
-    """CU-11: todos los movimientos del usuario, filtrados, del más reciente al más viejo."""
+def _like(texto: str) -> str:
+    """Patrón ILIKE con los comodines del usuario escapados."""
+    t = texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{t}%"
+
+
+def condiciones_de(usuario_id: uuid.UUID, filtros: Filtros) -> list[Any]:
+    """Condiciones SQL de los filtros del histórico (CU-11); siempre acotadas al usuario."""
     if filtros.desde and filtros.hasta and filtros.desde > filtros.hasta:
         raise AppError(422, "DATOS_INVALIDOS", mensajes.DATOS_INVALIDOS)
     if filtros.tipo is not None and filtros.tipo not in TipoMovimiento.__members__:
         raise AppError(422, "DATOS_INVALIDOS", mensajes.DATOS_INVALIDOS)
+    if filtros.moneda is not None and filtros.moneda not in MONEDAS:
+        raise AppError(422, "DATOS_INVALIDOS", mensajes.DATOS_INVALIDOS)
 
-    condiciones = [Movimiento.usuario_id == usuario_id]
+    condiciones: list[Any] = [Movimiento.usuario_id == usuario_id]
+    if filtros.moneda:
+        condiciones.append(Movimiento.moneda == filtros.moneda)
+    if filtros.q and filtros.q.strip():
+        patron = _like(filtros.q.strip()[:100])
+        condiciones.append(
+            or_(
+                Movimiento.descripcion.ilike(patron, escape="\\"),
+                Movimiento.categoria_id.in_(
+                    select(Categoria.id).where(Categoria.nombre.ilike(patron, escape="\\"))
+                ),
+            )
+        )
     if filtros.desde:
         condiciones.append(Movimiento.fecha >= inicio_del_dia(filtros.desde))
     if filtros.hasta:
@@ -290,17 +305,78 @@ def historico(
         condiciones.append(Movimiento.cuenta_id == filtros.cuenta_id)
     if filtros.categoria_id:
         condiciones.append(Movimiento.categoria_id == filtros.categoria_id)
+    return condiciones
 
+
+ORDEN_HISTORICO = (Movimiento.fecha.desc(), Movimiento.creado.desc(), Movimiento.id)
+
+
+@dataclass(frozen=True)
+class TotalesMoneda:
+    moneda: str
+    ingresos: Decimal
+    gastos: Decimal
+
+    @property
+    def neto(self) -> Decimal:
+        return self.ingresos - self.gastos
+
+
+def historico(
+    session: Session,
+    usuario_id: uuid.UUID,
+    filtros: Filtros,
+    *,
+    limite: int,
+    desplazamiento: int,
+) -> tuple[list[Movimiento], int, list[TotalesMoneda]]:
+    """CU-11: movimientos filtrados (más reciente primero), total y totales por moneda.
+
+    Los totales suman ingresos y gastos del filtro completo (no solo la página); los
+    ajustes de saldo no cuentan como ingreso ni gasto.
+    """
+    condiciones = condiciones_de(usuario_id, filtros)
     total = session.scalar(select(func.count()).select_from(Movimiento).where(*condiciones)) or 0
     items = session.scalars(
         select(Movimiento)
         .options(joinedload(Movimiento.cuenta), joinedload(Movimiento.categoria))
         .where(*condiciones)
-        .order_by(Movimiento.fecha.desc(), Movimiento.creado.desc(), Movimiento.id)
+        .order_by(*ORDEN_HISTORICO)
         .limit(limite)
         .offset(desplazamiento)
     )
-    return list(items), total
+    filas = session.execute(
+        select(Movimiento.moneda, Movimiento.tipo, func.sum(Movimiento.monto))
+        .where(*condiciones, Movimiento.tipo.in_([TipoMovimiento.INGRESO, TipoMovimiento.GASTO]))
+        .group_by(Movimiento.moneda, Movimiento.tipo)
+    ).all()
+    acumulado: dict[str, dict[str, Decimal]] = {}
+    for moneda, tipo, suma in filas:
+        acumulado.setdefault(moneda, {})[tipo] = suma
+    totales = [
+        TotalesMoneda(
+            moneda=m,
+            ingresos=v.get(TipoMovimiento.INGRESO, Decimal("0.00")),
+            gastos=v.get(TipoMovimiento.GASTO, Decimal("0.00")),
+        )
+        for m, v in sorted(acumulado.items())
+    ]
+    return list(items), total, totales
+
+
+MAX_EXPORTACION = 10_000
+
+
+def para_exportar(session: Session, usuario_id: uuid.UUID, filtros: Filtros) -> list[Movimiento]:
+    return list(
+        session.scalars(
+            select(Movimiento)
+            .options(joinedload(Movimiento.cuenta), joinedload(Movimiento.categoria))
+            .where(*condiciones_de(usuario_id, filtros))
+            .order_by(*ORDEN_HISTORICO)
+            .limit(MAX_EXPORTACION)
+        )
+    )
 
 
 # ------------------------------------------------------------------ CU-14

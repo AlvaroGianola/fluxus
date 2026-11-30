@@ -15,6 +15,9 @@ LIMITE_REGISTRO = "5/hour"
 LIMITE_REENVIO = "3/hour"
 LIMITE_ACTIVAR = "20/hour"
 LIMITE_REFRESH = "30/minute"
+LIMITE_REENVIO_OTP = "5/minute"
+LIMITE_RECUPERAR = "5/hour"
+LIMITE_CAMBIO_PASSWORD = "5/minute"
 
 limiter = Limiter(key_func=get_remote_address, enabled=get_settings().rate_limit_enabled)
 

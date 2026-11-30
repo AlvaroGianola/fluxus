@@ -1,16 +1,26 @@
-"""Perfil del usuario autenticado."""
+"""Perfil del usuario autenticado: consultar (/me) y editar el nombre (CU-18)."""
 
-from typing import Annotated
+from fastapi import APIRouter, Request
 
-from fastapi import APIRouter, Depends
-
-from app.models import Rol, Usuario
-from app.schemas.auth import UsuarioOut
-from app.security.deps import require_roles
+from app.api.deps import ClockDep, SessionDep, UsuarioActual, client_ip
+from app.core import mensajes
+from app.schemas.auth import PerfilIn, PerfilOut, UsuarioOut
+from app.services import auth as svc
 
 router = APIRouter(tags=["usuario"])
 
 
 @router.get("/me", response_model=UsuarioOut)
-def me(usuario: Annotated[Usuario, Depends(require_roles(Rol.USUARIO, Rol.DEMO))]) -> UsuarioOut:
+def me(usuario: UsuarioActual) -> UsuarioOut:
     return UsuarioOut.model_validate(usuario)
+
+
+@router.patch("/me", response_model=PerfilOut)
+def actualizar_perfil(
+    request: Request, datos: PerfilIn, usuario: UsuarioActual, session: SessionDep, clock: ClockDep
+) -> PerfilOut:
+    """CU-18 (agregado)."""
+    u = svc.actualizar_perfil(
+        session, usuario=usuario, nombre=datos.nombre, ahora=clock.now(), ip=client_ip(request)
+    )
+    return PerfilOut(mensaje=mensajes.PERFIL_ACTUALIZADO, usuario=UsuarioOut.model_validate(u))

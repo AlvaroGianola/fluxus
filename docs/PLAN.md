@@ -20,6 +20,7 @@ _Versión 1.1 · 30/11/2026 · Estado: **aprobado** (D1–D9 confirmadas; ver `d
 | Tablas Transacción + Movimiento | Una sola tabla `movimiento` (D4) | Hoy duplican casi los mismos datos |
 | MAPE ≤ 15% | MAE en pesos como métrica principal; el MAPE se informa aparte (D5) | El MAPE se dispara con saldos cercanos a 0 |
 | Notificaciones push | Correo + alertas dentro de la app (D6) | No hay app nativa |
+| Sin recuperación ni cambio de contraseña | CU-16 Recuperar contraseña, CU-17 Cambiar contraseña, CU-18 Actualizar perfil y reenvío del código (CU-13) | El prototipo de login incluye "Olvidé mi contraseña" (ADR-0012) |
 
 Los casos de uso, las reglas de negocio y los criterios de aceptación se mantienen.
 
@@ -67,7 +68,7 @@ Cada fase cierra con algo que funciona, tests en verde y `ESTADO_PROYECTO.md` ac
 | 4 | NLP: dataset sintético, entrenamiento versionado, reglas con prioridad, respaldo "Otros", reclasificación, import del CSV etiquetado a mano | CU-05 · H0006–H0008 | Precisión ≥ 85% sobre datos reales |
 | 5 | Proyección (1/3/6 meses, recurrentes, aviso de poco historial), job nocturno, motor de alertas con severidad, correo + app | CU-09, CU-06 · H0009–H0013 | Reporte de MAE y MAPE |
 | 6 | Simulador what-if sin tocar datos reales + recomendación del escenario con mayor saldo mínimo | CU-07 · H0014, H0015 | Respuesta en < 3 s |
-| 7 | Frontend completo según los prototipos + dashboard con aviso parcial si falla un servicio; E2E con Playwright | CU-08 · H0016–H0018 | Carga en < 5 s |
+| 7 | **UI base adelantada (ADR-0012):** sistema de diseño, layout, login, dashboard, movimientos y configuración ya hechos. Resta: tarjetas prospectivas, centro de alertas, simulador y E2E. Frontend completo según los prototipos + dashboard con aviso parcial si falla un servicio; E2E con Playwright | CU-08 · H0016–H0018 | Carga en < 5 s |
 | 8 | Baja de cuenta (contraseña + código; borrado y auditoría anonimizada) + modo demo con reset nocturno | CU-15 | Tests + demo funcionando |
 | 9 | CI/CD, deploy por SSH con rollback, backup cifrado fuera del servidor + restauración probada, checklist OWASP + ZAP | H0019–H0021 | App online en el entorno elegido |
 

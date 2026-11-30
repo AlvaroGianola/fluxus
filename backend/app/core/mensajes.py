@@ -123,3 +123,31 @@ CUENTA_CON_SALDO = (
     "de archivarla."
 )
 CUENTA_DATOS_INVALIDOS = "Los datos de la cuenta no son válidos. Verifique alias, tipo y moneda."
+
+# CU-16 (agregado) — Recuperar contraseña
+RECUPERACION_SOLICITADA = (
+    "Si el correo está registrado, te enviamos un enlace para restablecer tu contraseña "
+    "(vence en 30 minutos)."
+)
+RECUPERACION_INVALIDA = "El enlace para restablecer la contraseña no es válido o ya fue utilizado."
+RECUPERACION_VENCIDA = "El enlace para restablecer la contraseña venció. Solicitá uno nuevo."
+RECUPERACION_OK = "Tu contraseña fue actualizada. Ya podés iniciar sesión."
+PASSWORD_NO_CUMPLE = (
+    "La contraseña debe tener al menos 8 caracteres, con mayúsculas, minúsculas y al menos un "
+    "número, y coincidir con la confirmación."
+)
+
+# CU-17 (agregado) — Cambiar contraseña
+PASSWORD_ACTUAL_INCORRECTA = "La contraseña actual es incorrecta."
+PASSWORD_IGUAL = "La nueva contraseña debe ser distinta de la actual."
+PASSWORD_CAMBIADA = "Tu contraseña fue actualizada. Cerramos las demás sesiones abiertas."
+
+# CU-18 (agregado) — Actualizar perfil
+PERFIL_ACTUALIZADO = "Tus datos fueron actualizados."
+PERFIL_DATOS_INVALIDOS = "El nombre no puede estar vacío ni superar los 100 caracteres."
+
+# CU-13 — Reenviar código
+OTP_REENVIADO = "Te enviamos un nuevo código (vence en 10 minutos)."
+OTP_LIMITE_REENVIOS = (
+    "Alcanzaste el límite de reenvíos para este inicio de sesión. Volvé a ingresar tus datos."
+)

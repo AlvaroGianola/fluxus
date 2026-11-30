@@ -20,3 +20,16 @@ def codigo_otp(nombre: str, codigo: str) -> tuple[str, str]:
         "Vence en 10 minutos. Si no intentaste iniciar sesión, cambiá tu contraseña.\n"
     )
     return asunto, texto
+
+
+def recuperacion(nombre: str, enlace: str) -> tuple[str, str]:
+    asunto = "Fluxus: restablecé tu contraseña"
+    texto = (
+        f"Hola {nombre}:\n\n"
+        "Recibimos un pedido para restablecer tu contraseña. Abrí este enlace para elegir "
+        "una nueva:\n\n"
+        f"{enlace}\n\n"
+        "El enlace vence en 30 minutos y sirve una sola vez. Si no lo pediste, ignorá este "
+        "correo: tu contraseña actual sigue funcionando.\n"
+    )
+    return asunto, texto

@@ -7,6 +7,8 @@ interface AuthState {
   cargando: boolean
   iniciarSesion: (sesion: Sesion) => void
   cerrarSesion: () => Promise<void>
+  /** refleja cambios del perfil (CU-18) sin pedir de nuevo la sesión */
+  actualizarUsuario: (u: Usuario) => void
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -44,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ usuario, cargando, iniciarSesion, cerrarSesion }),
+    () => ({ usuario, cargando, iniciarSesion, cerrarSesion, actualizarUsuario: setUsuario }),
     [usuario, cargando, iniciarSesion, cerrarSesion],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

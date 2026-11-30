@@ -121,6 +121,18 @@ export const auth = {
     apiPost<Sesion>('/auth/login/verificar', { desafio_id, codigo }),
   logout: () => apiPost<null>('/auth/logout'),
   me: () => apiAuth<Usuario>('/me'),
+  reenviarCodigo: (desafio_id: string) =>
+    apiPost<{ mensaje: string }>('/auth/login/reenviar', { desafio_id }),
+  recuperar: (email: string) => apiPost<{ mensaje: string }>('/auth/recuperar', { email }),
+  restablecer: (token: string, password: string, password_confirmacion: string) =>
+    apiPost<{ mensaje: string }>('/auth/recuperar/confirmar', { token, password, password_confirmacion }),
+  cambiarPassword: (actual: string, nueva: string, confirmacion: string) =>
+    apiAuth<{ mensaje: string }>('/auth/password', {
+      method: 'POST',
+      body: { actual, nueva, confirmacion },
+    }),
+  actualizarPerfil: (nombre: string) =>
+    apiAuth<{ mensaje: string; usuario: Usuario }>('/me', { method: 'PATCH', body: { nombre } }),
 }
 
 // ---- Salud
@@ -199,12 +211,38 @@ export interface NuevoMovimiento {
   confirmar_retroactivo?: boolean
 }
 
+export interface Totales {
+  moneda: Moneda
+  ingresos: string
+  gastos: string
+  neto: string
+}
+
 export interface Historico {
   items: Movimiento[]
   total: number
   limite: number
   desplazamiento: number
+  totales: Totales[]
   mensaje: string | null
+}
+
+export interface Resumen {
+  moneda: Moneda
+  monedas: Moneda[]
+  saldo_actual: string
+  ingresos_mes: string
+  gastos_mes: string
+  neto_mes: string
+  gastos_por_categoria: {
+    categoria_id: string | null
+    nombre: string
+    color: string | null
+    total: string
+    porcentaje: string
+  }[]
+  evolucion: { fecha: string; saldo: string }[]
+  recientes: Movimiento[]
 }
 
 export interface Balance {
@@ -213,6 +251,8 @@ export interface Balance {
 }
 
 export type FiltrosHistorico = Partial<{
+  q: string
+  moneda: string
   desde: string
   hasta: string
   tipo: string
@@ -257,6 +297,28 @@ export const finanzas = {
   eliminar: (id: string) =>
     apiAuth<{ mensaje: string }>(`/movimientos/${id}`, { method: 'DELETE' }),
   balances: () => apiAuth<Balance>('/balances'),
+  resumen: (moneda: Moneda) => apiAuth<Resumen>(`/resumen?moneda=${moneda}`),
+  exportar: (filtros: FiltrosHistorico) => descargar(`/movimientos/exportar${query(filtros)}`),
+}
+
+/** Descarga autenticada (CSV): baja el archivo con el token y lo entrega al navegador. */
+async function descargar(path: string): Promise<void> {
+  const pedir = () =>
+    fetch(`/api${path}`, {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      credentials: 'same-origin',
+    })
+  let res = await pedir()
+  if (res.status === 401 && (await refreshSession())) res = await pedir()
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))
+  const nombre =
+    /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'movimientos.csv'
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nombre
+  a.click()
+  URL.revokeObjectURL(url)
 }
 
 export function mensajeDeError(e: unknown): string {

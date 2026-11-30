@@ -2,20 +2,32 @@
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Uuid
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 from app.models.usuario import Usuario
 
 
+class PropositoToken(StrEnum):
+    ACTIVACION = "ACTIVACION"  # CU-12: vence a las 24 h
+    RECUPERACION = "RECUPERACION"  # CU-16 (agregado): vence a los 30 min
+
+
 class TokenVerificacion(Base):
-    """Enlace de activación de cuenta (CU-12): vence a las 24 h, un solo uso."""
+    """Enlace enviado por correo (activación o recuperación de contraseña). Un solo uso."""
 
     __tablename__ = "token_verificacion"
+    __table_args__ = (
+        CheckConstraint("proposito IN ('ACTIVACION', 'RECUPERACION')", name="proposito_valido"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    proposito: Mapped[str] = mapped_column(
+        String(20), default=PropositoToken.ACTIVACION.value, server_default="ACTIVACION"
+    )
     usuario_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("usuario.id", ondelete="CASCADE"), index=True
     )

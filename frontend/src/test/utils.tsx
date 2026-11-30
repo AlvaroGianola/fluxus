@@ -67,11 +67,56 @@ export const CATEGORIAS = [
   { id: 'k7', nombre: 'Otros', descripcion: null, color: null, es_sistema: true },
 ]
 
-/** Rutas comunes de una sesión iniciada (refresh OK + cuentas + categorías). */
+export const MOV = {
+  id: 'm1',
+  tipo: 'GASTO',
+  monto: '300.00',
+  moneda: 'ARS',
+  fecha: '2026-11-10T12:00:00-03:00',
+  descripcion: 'Supermercado',
+  cuenta_id: 'c1',
+  cuenta_alias: 'Caja',
+  categoria_id: 'k1',
+  categoria_nombre: 'Alimentación',
+  origen: 'MANUAL',
+  estado: 'CATEGORIZADA',
+}
+
+export const RESUMEN = {
+  moneda: 'ARS',
+  monedas: ['ARS', 'USD'],
+  saldo_actual: '1901408.00',
+  ingresos_mes: '950000.00',
+  gastos_mes: '420000.00',
+  neto_mes: '530000.00',
+  gastos_por_categoria: [
+    { categoria_id: 'k1', nombre: 'Alimentación', color: '#16a34a', total: '300000.00', porcentaje: '71.4' },
+    { categoria_id: 'k7', nombre: 'Otros', color: '#64748b', total: '120000.00', porcentaje: '28.6' },
+  ],
+  evolucion: Array.from({ length: 30 }, (_, i) => ({
+    fecha: `2026-11-${String(i + 1).padStart(2, '0')}`,
+    saldo: String(1000000 + i * 10000),
+  })),
+  recientes: [MOV],
+}
+
+/** Rutas comunes de una sesión iniciada (refresh OK + cuentas + categorías + resumen). */
 export const CON_SESION = {
   'POST /auth/refresh': { status: 200, body: null as unknown },
   'GET /cuentas': { status: 200, body: CUENTAS },
   'GET /categorias': { status: 200, body: CATEGORIAS },
+  'GET /resumen': { status: 200, body: RESUMEN },
+  'GET /movimientos': {
+    status: 200,
+    body: {
+      items: [MOV],
+      total: 1,
+      limite: 20,
+      desplazamiento: 0,
+      totales: [{ moneda: 'ARS', ingresos: '0.00', gastos: '300.00', neto: '-300.00' }],
+      mensaje: null,
+    },
+  },
 }
 
 export const SESION = {

@@ -2,22 +2,22 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, auth, mensajeDeError } from '../api/client.ts'
 import Aviso from '../components/Aviso.tsx'
+import { Campo, Esqueleto } from '../components/ui.tsx'
+import AuthLayout from '../layout/AuthLayout.tsx'
 
 type Estado =
   | { kind: 'cargando' }
   | { kind: 'ok'; mensaje: string }
   | { kind: 'error'; mensaje: string; reenviable: boolean }
 
+/** CU-12 pasos 9 a 11: el usuario abre el enlace del correo. */
 export default function ActivarPage() {
   const [params] = useSearchParams()
   const token = params.get('token')
   const [estado, setEstado] = useState<Estado>(
-    token
-      ? { kind: 'cargando' }
-      : { kind: 'error', mensaje: 'Falta el enlace de activación.', reenviable: true },
+    token ? { kind: 'cargando' } : { kind: 'error', mensaje: 'Falta el enlace de activación.', reenviable: true },
   )
-  // El enlace es de un solo uso: evitar el doble POST de StrictMode.
-  const enviado = useRef(false)
+  const enviado = useRef(false) // el enlace es de un solo uso: evita el doble POST de StrictMode
 
   useEffect(() => {
     if (!token || enviado.current) return
@@ -35,15 +35,19 @@ export default function ActivarPage() {
   }, [token])
 
   return (
-    <main className="tarjeta">
-      <h1>Activación de cuenta</h1>
-      {estado.kind === 'cargando' && <p>Activando tu cuenta…</p>}
+    <AuthLayout titulo="Activación de cuenta">
+      {estado.kind === 'cargando' && (
+        <div className="pila">
+          <Esqueleto alto={44} />
+          <p className="muted">Activando tu cuenta…</p>
+        </div>
+      )}
       {estado.kind === 'ok' && (
         <>
           <Aviso tipo="ok">{estado.mensaje}</Aviso>
-          <p>
-            <Link to="/login">Iniciar sesión</Link>
-          </p>
+          <Link to="/login" className="btn btn-primario btn-bloque">
+            Iniciar sesión
+          </Link>
         </>
       )}
       {estado.kind === 'error' && (
@@ -52,7 +56,7 @@ export default function ActivarPage() {
           {estado.reenviable && <Reenviar />}
         </>
       )}
-    </main>
+    </AuthLayout>
   )
 }
 
@@ -70,12 +74,13 @@ function Reenviar() {
   }
 
   return (
-    <form onSubmit={onSubmit}>
-      <label>
-        Correo electrónico
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      </label>
-      <button type="submit">Solicitar un nuevo enlace</button>
+    <form onSubmit={onSubmit} className="pila">
+      <Campo label="Correo electrónico">
+        <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </Campo>
+      <button type="submit" className="btn btn-primario btn-bloque">
+        Solicitar un nuevo enlace
+      </button>
       {mensaje && <Aviso tipo="info">{mensaje}</Aviso>}
     </form>
   )

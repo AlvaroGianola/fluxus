@@ -13,6 +13,34 @@ export function formatearMonto(monto: string, moneda: string): string {
   return f.format(Number(monto))
 }
 
+const compactos = new Map<string, Intl.NumberFormat>()
+
+/** Monto abreviado para ejes y totales chicos: "$ 1,2 M". */
+export function formatearCompacto(valor: number, moneda: string): string {
+  let f = compactos.get(moneda)
+  if (!f) {
+    f = new Intl.NumberFormat('es-AR', {
+      style: 'currency',
+      currency: moneda,
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    })
+    compactos.set(moneda, f)
+  }
+  return f.format(valor)
+}
+
+const fechaCorta = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: 'short',
+  timeZone: 'America/Argentina/Buenos_Aires',
+})
+
+/** "12 nov." para tablas compactas. */
+export function formatearFechaCorta(iso: string): string {
+  return fechaCorta.format(new Date(iso))
+}
+
 const fecha = new Intl.DateTimeFormat('es-AR', {
   day: '2-digit',
   month: '2-digit',

@@ -1,12 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { MailCheck } from 'lucide-react'
 import { auth, mensajeDeError } from '../api/client.ts'
-import { chequearPassword, emailConFormato, passwordValida } from '../auth/politica.ts'
+import { emailConFormato, passwordValida } from '../auth/politica.ts'
 import Aviso from '../components/Aviso.tsx'
+import RequisitosPassword from '../components/RequisitosPassword.tsx'
+import { Campo } from '../components/ui.tsx'
+import AuthLayout from '../layout/AuthLayout.tsx'
 
+// CU-12 A1
 const MSG_A1 =
   'Los datos ingresados no son válidos. Verifique el formato del correo y los requisitos de la contraseña.'
 
+/** CU-12: registro con validación por correo. */
 export default function RegistroPage() {
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
@@ -16,29 +22,16 @@ export default function RegistroPage() {
   const [resultado, setResultado] = useState<{ ok: boolean; mensaje: string } | null>(null)
   const [puedeReenviar, setPuedeReenviar] = useState(false)
 
-  const chequeo = chequearPassword(password)
-
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setResultado(null)
-    // Validación local (paso 4 del CU-12); la API vuelve a validar todo.
-    if (
-      !nombre.trim() ||
-      !emailConFormato(email) ||
-      !passwordValida(password) ||
-      password !== confirmacion
-    ) {
+    if (!nombre.trim() || !emailConFormato(email) || !passwordValida(password) || password !== confirmacion) {
       setResultado({ ok: false, mensaje: MSG_A1 })
       return
     }
     setEnviando(true)
     try {
-      const r = await auth.registro({
-        nombre,
-        email,
-        password,
-        password_confirmacion: confirmacion,
-      })
+      const r = await auth.registro({ nombre, email, password, password_confirmacion: confirmacion })
       setResultado({ ok: r.correo_enviado, mensaje: r.mensaje })
       setPuedeReenviar(!r.correo_enviado)
     } catch (err) {
@@ -50,8 +43,7 @@ export default function RegistroPage() {
 
   async function reenviar() {
     try {
-      const r = await auth.reenviar(email)
-      setResultado({ ok: true, mensaje: r.mensaje })
+      setResultado({ ok: true, mensaje: (await auth.reenviar(email)).mensaje })
       setPuedeReenviar(false)
     } catch (err) {
       setResultado({ ok: false, mensaje: mensajeDeError(err) })
@@ -60,70 +52,49 @@ export default function RegistroPage() {
 
   if (resultado?.ok) {
     return (
-      <main className="tarjeta">
-        <h1>Revisá tu correo</h1>
+      <AuthLayout titulo="Revisá tu correo" bajada={`Enviamos el enlace de activación a ${email}.`}>
+        <div className="vacio" style={{ padding: '0.5rem 0' }}>
+          <span className="icon-box indigo" style={{ width: 52, height: 52 }}>
+            <MailCheck size={24} />
+          </span>
+        </div>
         <Aviso tipo="ok">{resultado.mensaje}</Aviso>
-        <p>
-          <Link to="/login">Ir a iniciar sesión</Link>
-        </p>
-      </main>
+        <Link to="/login" className="btn btn-primario btn-bloque">
+          Ir a iniciar sesión
+        </Link>
+      </AuthLayout>
     )
   }
 
   return (
-    <main className="tarjeta">
-      <h1>Crear cuenta</h1>
-      <form onSubmit={onSubmit} noValidate>
-        <label>
-          Nombre de usuario
-          <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={100} />
-        </label>
-        <label>
-          Correo electrónico
-          <input
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label>
-          Contraseña
-          <input
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        <ul className="requisitos" aria-label="Requisitos de la contraseña">
-          <li className={chequeo.largo ? 'cumple' : ''}>Al menos 8 caracteres</li>
-          <li className={chequeo.mayuscula ? 'cumple' : ''}>Una mayúscula</li>
-          <li className={chequeo.minuscula ? 'cumple' : ''}>Una minúscula</li>
-          <li className={chequeo.numero ? 'cumple' : ''}>Un número</li>
-        </ul>
-        <label>
-          Confirmación de contraseña
-          <input
-            type="password"
-            autoComplete="new-password"
-            value={confirmacion}
-            onChange={(e) => setConfirmacion(e.target.value)}
-          />
-        </label>
+    <AuthLayout titulo="Creá tu cuenta" bajada="Empezá a ordenar tus finanzas en minutos.">
+      <form onSubmit={onSubmit} className="pila" noValidate>
+        <Campo label="Nombre de usuario">
+          <input className="input" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={100} autoComplete="name" />
+        </Campo>
+        <Campo label="Correo electrónico">
+          <input className="input" type="email" autoComplete="email" placeholder="email@ejemplo.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Campo>
+        <Campo label="Contraseña">
+          <input className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Campo>
+        <RequisitosPassword password={password} />
+        <Campo label="Confirmación de contraseña">
+          <input className="input" type="password" autoComplete="new-password" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} />
+        </Campo>
         {resultado && <Aviso tipo="error">{resultado.mensaje}</Aviso>}
         {puedeReenviar && (
-          <button type="button" className="secundario" onClick={reenviar}>
+          <button type="button" className="btn btn-secundario btn-bloque" onClick={() => void reenviar()}>
             Reenviar correo de confirmación
           </button>
         )}
-        <button type="submit" disabled={enviando}>
+        <button type="submit" className="btn btn-primario btn-bloque" disabled={enviando}>
           {enviando ? 'Creando…' : 'Crear cuenta'}
         </button>
+        <p className="muted" style={{ textAlign: 'center' }}>
+          ¿Ya tenés cuenta? <Link to="/login">Iniciá sesión</Link>
+        </p>
       </form>
-      <p>
-        ¿Ya tenés cuenta? <Link to="/login">Iniciá sesión</Link>
-      </p>
-    </main>
+    </AuthLayout>
   )
 }

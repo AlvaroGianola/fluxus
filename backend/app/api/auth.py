@@ -5,14 +5,18 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, Header, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.api.deps import UsuarioActual
 from app.config import get_settings
 from app.core import mensajes
 from app.core.clock import Clock, get_clock
 from app.core.errors import AppError
 from app.core.rate_limit import (
     LIMITE_ACTIVAR,
+    LIMITE_CAMBIO_PASSWORD,
     LIMITE_LOGIN,
+    LIMITE_RECUPERAR,
     LIMITE_REENVIO,
+    LIMITE_REENVIO_OTP,
     LIMITE_REFRESH,
     LIMITE_REGISTRO,
     LIMITE_VERIFICAR,
@@ -22,12 +26,15 @@ from app.db import get_session
 from app.email.mailer import Mailer, get_mailer
 from app.schemas.auth import (
     ActivarIn,
+    CambiarPasswordIn,
+    DesafioIn,
     DesafioOut,
     EmailIn,
     LoginIn,
     MensajeOut,
     RegistroIn,
     RegistroOut,
+    RestablecerIn,
     SesionOut,
     UsuarioOut,
     VerificarIn,
@@ -200,6 +207,73 @@ def logout(
     response.status_code = status.HTTP_204_NO_CONTENT
     _clear_refresh_cookie(response)
     return response
+
+
+@router.post("/login/reenviar", response_model=MensajeOut)
+@limiter.limit(LIMITE_REENVIO_OTP)
+def reenviar_codigo(
+    request: Request, datos: DesafioIn, session: SessionDep, clock: ClockDep, mailer: MailerDep
+) -> MensajeOut:
+    """CU-13: el usuario pide un código nuevo sin esperar a que venza."""
+    svc.reenviar_otp(
+        session, desafio_id=datos.desafio_id, ahora=clock.now(), mailer=mailer, ip=_ip(request)
+    )
+    return MensajeOut(mensaje=mensajes.OTP_REENVIADO)
+
+
+# ------------------------------------------------------------------ CU-16 (agregado)
+@router.post("/recuperar", status_code=status.HTTP_202_ACCEPTED, response_model=MensajeOut)
+@limiter.limit(LIMITE_RECUPERAR)
+def recuperar(
+    request: Request, datos: EmailIn, session: SessionDep, clock: ClockDep, mailer: MailerDep
+) -> MensajeOut:
+    svc.solicitar_recuperacion(
+        session, email=datos.email, ahora=clock.now(), mailer=mailer, ip=_ip(request)
+    )
+    return MensajeOut(mensaje=mensajes.RECUPERACION_SOLICITADA)
+
+
+@router.post("/recuperar/confirmar", response_model=MensajeOut)
+@limiter.limit(LIMITE_ACTIVAR)
+def restablecer(
+    request: Request, response: Response, datos: RestablecerIn, session: SessionDep, clock: ClockDep
+) -> MensajeOut:
+    svc.restablecer_password(
+        session,
+        token=datos.token,
+        password=datos.password,
+        password_confirmacion=datos.password_confirmacion,
+        ahora=clock.now(),
+        ip=_ip(request),
+    )
+    _clear_refresh_cookie(response)
+    return MensajeOut(mensaje=mensajes.RECUPERACION_OK)
+
+
+# ------------------------------------------------------------------ CU-17 (agregado)
+# Vive bajo /api/auth porque ahí llega la cookie de refresh: se usa para conservar la
+# sesión actual y cerrar todas las demás.
+@router.post("/password", response_model=MensajeOut)
+@limiter.limit(LIMITE_CAMBIO_PASSWORD)
+def cambiar_password(
+    request: Request,
+    datos: CambiarPasswordIn,
+    usuario: UsuarioActual,
+    session: SessionDep,
+    clock: ClockDep,
+    fluxus_refresh: Annotated[str | None, Cookie()] = None,
+) -> MensajeOut:
+    svc.cambiar_password(
+        session,
+        usuario=usuario,
+        actual=datos.actual,
+        nueva=datos.nueva,
+        confirmacion=datos.confirmacion,
+        refresh_token=fluxus_refresh,
+        ahora=clock.now(),
+        ip=_ip(request),
+    )
+    return MensajeOut(mensaje=mensajes.PASSWORD_CAMBIADA)
 
 
 def _cookie_borrada() -> str:

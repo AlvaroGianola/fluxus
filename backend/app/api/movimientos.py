@@ -3,26 +3,35 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, status
+from fastapi import APIRouter, Query, Request, Response, status
 
 from app.api.deps import ClockDep, SessionDep, UsuarioActual, client_ip
 from app.core import mensajes
-from app.models import Movimiento
+from app.core.errors import AppError
+from app.core.tiempo import a_local
+from app.models import MONEDAS, Movimiento
 from app.schemas.auth import MensajeOut
 from app.schemas.finanzas import (
     BalanceCuentaOut,
     BalanceOut,
+    CategoriaGastoOut,
+    FiltrosBase,
     FiltrosQuery,
     HistoricoOut,
     MovimientoIn,
     MovimientoOut,
     MovimientoPatch,
     MovimientoRespuesta,
+    PuntoSaldoOut,
     RegistroMovimientoOut,
+    ResumenOut,
     SaldoOut,
+    TotalesOut,
 )
 from app.services import balances as svc_balances
 from app.services import movimientos as svc
+from app.services import resumen as svc_resumen
+from app.services.exportar import generar_csv
 
 router = APIRouter(tags=["movimientos"])
 
@@ -79,29 +88,84 @@ def registrar(
     )
 
 
+def _filtros(q: FiltrosBase) -> svc.Filtros:
+    return svc.Filtros(
+        desde=q.desde,
+        hasta=q.hasta,
+        tipo=q.tipo.upper() if q.tipo else None,
+        cuenta_id=q.cuenta_id,
+        categoria_id=q.categoria_id,
+        moneda=q.moneda.upper() if q.moneda else None,
+        q=q.q,
+    )
+
+
 @router.get("/movimientos", response_model=HistoricoOut)
 def historico(
     usuario: UsuarioActual, session: SessionDep, q: Annotated[FiltrosQuery, Query()]
 ) -> HistoricoOut:
-    items, total = svc.historico(
-        session,
-        usuario.id,
-        svc.Filtros(
-            desde=q.desde,
-            hasta=q.hasta,
-            tipo=q.tipo.upper() if q.tipo else None,
-            cuenta_id=q.cuenta_id,
-            categoria_id=q.categoria_id,
-        ),
-        limite=q.limite,
-        desplazamiento=q.desplazamiento,
+    items, total, totales = svc.historico(
+        session, usuario.id, _filtros(q), limite=q.limite, desplazamiento=q.desplazamiento
     )
     return HistoricoOut(
         items=[movimiento_out(m) for m in items],
         total=total,
         limite=q.limite,
         desplazamiento=q.desplazamiento,
+        totales=[
+            TotalesOut(moneda=t.moneda, ingresos=t.ingresos, gastos=t.gastos, neto=t.neto)
+            for t in totales
+        ],
         mensaje=None if total else mensajes.HISTORICO_SIN_RESULTADOS,
+    )
+
+
+# Declarada antes de /movimientos/{movimiento_id} para que "exportar" no se tome como id.
+@router.get("/movimientos/exportar", response_class=Response)
+def exportar(
+    usuario: UsuarioActual,
+    session: SessionDep,
+    clock: ClockDep,
+    q: Annotated[FiltrosBase, Query()],
+) -> Response:
+    """Histórico filtrado en CSV (separador ';' y coma decimal, para Excel en es-AR)."""
+    contenido = generar_csv(svc.para_exportar(session, usuario.id, _filtros(q)))
+    nombre = f"fluxus-movimientos-{a_local(clock.now()):%Y%m%d}.csv"
+    return Response(
+        content=contenido.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+    )
+
+
+@router.get("/resumen", response_model=ResumenOut)
+def resumen(
+    usuario: UsuarioActual, session: SessionDep, clock: ClockDep, moneda: str = "ARS"
+) -> ResumenOut:
+    """Datos del dashboard en una moneda (CU-10 y parte de CU-08)."""
+    moneda = moneda.upper()
+    if moneda not in MONEDAS:
+        raise AppError(422, "DATOS_INVALIDOS", mensajes.DATOS_INVALIDOS)
+    r = svc_resumen.consultar(session, usuario.id, moneda, clock.now())
+    return ResumenOut(
+        moneda=r.moneda,
+        monedas=r.monedas,
+        saldo_actual=r.saldo_actual,
+        ingresos_mes=r.ingresos_mes,
+        gastos_mes=r.gastos_mes,
+        neto_mes=r.neto_mes,
+        gastos_por_categoria=[
+            CategoriaGastoOut(
+                categoria_id=c.categoria_id,
+                nombre=c.nombre,
+                color=c.color,
+                total=c.total,
+                porcentaje=c.porcentaje,
+            )
+            for c in r.gastos_por_categoria
+        ],
+        evolucion=[PuntoSaldoOut(fecha=p.fecha, saldo=p.saldo) for p in r.evolucion],
+        recientes=[movimiento_out(m) for m in r.recientes],
     )
 
 

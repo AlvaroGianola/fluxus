@@ -61,3 +61,28 @@ class SesionOut(BaseModel):
 
 class MensajeOut(BaseModel):
     mensaje: str
+
+
+class DesafioIn(BaseModel):
+    desafio_id: uuid.UUID
+
+
+class RestablecerIn(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+    password: str = Field(max_length=256)
+    password_confirmacion: str = Field(max_length=256)
+
+
+class CambiarPasswordIn(BaseModel):
+    actual: str = Field(max_length=256)
+    nueva: str = Field(max_length=256)
+    confirmacion: str = Field(max_length=256)
+
+
+class PerfilIn(BaseModel):
+    nombre: str = Field(max_length=200)
+
+
+class PerfilOut(BaseModel):
+    mensaje: str
+    usuario: UsuarioOut
