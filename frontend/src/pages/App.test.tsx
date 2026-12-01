@@ -46,14 +46,14 @@ describe('Recuperar contraseña (CU-16)', () => {
 })
 
 describe('Estructura de la app (prototipo)', () => {
-  it('barra lateral con Simulador y Alertas marcados como próximos', async () => {
+  it('barra lateral con Alertas habilitado y Simulador marcado como próximo', async () => {
     mockApi(CON_SESION)
     renderApp('/')
     const nav = await screen.findByRole('complementary', { name: 'Navegación principal' })
     expect(within(nav).getByRole('link', { name: /Dashboard/ })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: /Movimientos/ })).toBeInTheDocument()
     expect(within(nav).getByText('Simulador').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true')
-    expect(within(nav).getByText('Alertas').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true')
+    expect(within(nav).getByRole('link', { name: /Alertas/ })).toHaveAttribute('href', '/alertas')
   })
 
   it('el selector de moneda cambia el resumen pedido', async () => {
@@ -82,7 +82,7 @@ describe('Dashboard (CU-10 / CU-08)', () => {
     renderApp('/')
     const saldo = await screen.findByRole('article', { name: 'Saldo actual' })
     expect(await within(saldo).findByText(/1\.901\.408,00/)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Evolución del saldo' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Evolución/ })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Gastos por categoría' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Saldo por cuenta' })).toHaveTextContent('Visa')
     expect(screen.getByRole('region', { name: 'Movimientos recientes' })).toHaveTextContent('Supermercado')
@@ -109,7 +109,7 @@ describe('Dashboard (CU-10 / CU-08)', () => {
       },
     })
     renderApp('/')
-    fireEvent.click(await screen.findByRole('button', { name: 'Registrar movimiento' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar' }))
     const panel = await screen.findByRole('dialog', { name: 'Registrar movimiento' })
     fireEvent.change(within(panel).getByLabelText('Monto'), { target: { value: '1010' } })
     fireEvent.click(within(panel).getByRole('button', { name: 'Registrar gasto' }))

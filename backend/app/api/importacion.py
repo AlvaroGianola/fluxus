@@ -5,12 +5,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 
-from app.api.deps import ClockDep, SessionDep, UsuarioActual, client_ip
+from app.api.deps import ClockDep, MailerDep, SessionDep, UsuarioActual, client_ip
 from app.core import mensajes
 from app.core.errors import AppError
 from app.core.rate_limit import LIMITE_IMPORTAR, limiter
 from app.schemas.auth import MensajeOut
 from app.schemas.finanzas import FilaImportOut, ImportarOut, LoteOut, VistaImportOut
+from app.services import alertas as svc_alertas
 from app.services import importacion as svc
 from app.services.lectura_archivos import MAX_BYTES
 
@@ -83,6 +84,7 @@ def importar(
     usuario: UsuarioActual,
     session: SessionDep,
     clock: ClockDep,
+    mailer: MailerDep,
     filas: Annotated[str, Form(description="Números de fila separados por coma")] = "",
     cuenta_id: CuentaForm = None,
 ) -> ImportarOut:
@@ -101,9 +103,11 @@ def importar(
         ahora=clock.now(),
         ip=client_ip(request),
     )
-    return ImportarOut(
+    respuesta = ImportarOut(
         mensaje=mensajes.IMPORTAR_OK.format(r.cantidad), lote=r.lote, cantidad=r.cantidad
     )
+    svc_alertas.reevaluar_seguro(session, usuario.id, clock.now(), mailer)
+    return respuesta
 
 
 @router.get("/movimientos/plantilla", response_class=Response)
@@ -126,9 +130,17 @@ def lotes(usuario: UsuarioActual, session: SessionDep) -> list[LoteOut]:
 
 @router.delete("/importaciones/{lote}", response_model=MensajeOut)
 def deshacer(
-    request: Request, lote: uuid.UUID, usuario: UsuarioActual, session: SessionDep, clock: ClockDep
+    request: Request,
+    lote: uuid.UUID,
+    usuario: UsuarioActual,
+    session: SessionDep,
+    clock: ClockDep,
+    mailer: MailerDep,
 ) -> MensajeOut:
     n = svc.deshacer(
         session, usuario_id=usuario.id, lote=lote, ahora=clock.now(), ip=client_ip(request)
     )
-    return MensajeOut(mensaje=mensajes.IMPORTAR_DESHECHA.format(n))
+    respuesta = MensajeOut(mensaje=mensajes.IMPORTAR_DESHECHA.format(n))
+
+    svc_alertas.reevaluar_seguro(session, usuario.id, clock.now(), mailer)
+    return respuesta

@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, Integer, String, Uuid
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, Uuid, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -50,3 +50,5 @@ class Usuario(Base):
     # Agregados (ADR-0010)
     bloqueado_hasta: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rol: Mapped[str] = mapped_column(String(20), default=Rol.USUARIO.value)
+    # Fase 5 (ADR-0015): recibir por correo las alertas ALTA y CRITICA.
+    alertas_correo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())

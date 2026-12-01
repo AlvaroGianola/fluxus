@@ -273,6 +273,41 @@ td.derecha, th.derecha { text-align: right; }
 .mini-kpis span { font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--texto-3); display: block; }
 .acciones-pie { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: 0.88rem; }
 
+/* ---------- proyección y alertas (Fase 5) ---------- */
+.campana { position: relative; padding: 0.55rem 0.85rem; font-size: 0.85rem; }
+.contador { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--peligro-fondo); color: #be123c; font-size: 0.7rem; font-weight: 700; display: inline-grid; place-items: center; }
+.menu-notificaciones { width: min(360px, 92vw); max-height: 420px; overflow-y: auto; }
+.menu-cabecera { padding: 0.5rem 0.75rem 0.6rem; border-bottom: 1px solid var(--borde); margin-bottom: 0.3rem; font-size: 0.88rem; }
+.menu-cabecera .link-boton { font-size: 0.78rem; }
+.menu .notificacion { align-items: flex-start; text-align: left; }
+.menu .notificacion strong { display: block; font-size: 0.85rem; font-weight: 500; color: var(--texto-2); }
+.menu .notificacion small { color: var(--texto-3); font-size: 0.72rem; }
+.menu .notificacion.no-leida strong { font-weight: 700; color: var(--texto); }
+.icono-sev { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--superficie-2); color: var(--texto-2); }
+.icono-sev.peligro { background: var(--peligro-fondo); color: var(--peligro); }
+.icono-sev.alerta { background: var(--alerta-fondo); color: var(--alerta); }
+.icono-sev.info { background: var(--info-fondo); color: var(--info); }
+.lista-alertas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.item-alerta { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.85rem; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); font-size: 0.86rem; color: #e5e7f5; }
+.item-alerta svg { flex: none; color: #a5b4fc; }
+.item-alerta.sev-critica svg, .item-alerta.sev-alta svg { color: #fda4af; }
+.item-alerta.sev-media svg { color: #fcd34d; }
+.riesgo-caja { border-radius: 16px; padding: 0.9rem 1rem; background: rgba(255, 255, 255, 0.08); }
+.riesgo-caja strong { display: block; font-size: 1.6rem; color: #fff; letter-spacing: -0.01em; }
+.riesgo-caja p { font-size: 0.8rem; color: #c7cae8; margin-top: 0.2rem; }
+.btn-oscuro-suave { background: rgba(255, 255, 255, 0.08); color: #c7cae8; border-color: rgba(255, 255, 255, 0.14); }
+.leyenda-grafico { margin-top: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(200px, max-content)); }
+.mini-kpis strong { display: block; font-size: 1.02rem; font-variant-numeric: tabular-nums; margin-top: 0.15rem; }
+.nota-legal { font-size: 0.75rem; }
+.alerta-card { display: flex; gap: 0.9rem; align-items: flex-start; }
+.alerta-card h3 { font-size: 1rem; }
+.alerta-card p { font-size: 0.9rem; color: var(--texto-2); }
+.alerta-card.sev-critica.no-leida, .alerta-card.sev-alta.no-leida { background: #fff5f6; border-color: #fecdd3; }
+.alerta-card.sev-critica.no-leida h3, .alerta-card.sev-alta.no-leida h3 { color: #be123c; }
+.alerta-card.sev-media.no-leida { background: #fffcf2; border-color: #fde68a; }
+.chip-filtro { cursor: pointer; font: inherit; font-size: 0.82rem; font-weight: 600; background: var(--superficie); padding: 0.35rem 0.85rem; }
+.chip-filtro.activo { background: var(--primario); color: #fff; border-color: var(--primario); }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1180px) {
   .grilla-dash { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -302,6 +337,10 @@ td.derecha, th.derecha { text-align: right; }
   .topbar-titulo .eyebrow { display: none; }
   .topbar-titulo h1 { font-size: 1.05rem; }
   .topbar { gap: 0.6rem; }
+  .topbar-acciones { gap: 0.4rem; }
+  .campana { padding: 0.5rem 0.6rem; }
+  .select-moneda { padding: 0.5rem 1.9rem 0.5rem 0.7rem; background-position: right 0.55rem center; }
+  .usuario-boton { padding: 0.3rem; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
   .kpi { padding: 0.85rem; }
   .kpi .icon-box { width: 28px; height: 28px; border-radius: 9px; }

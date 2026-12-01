@@ -37,7 +37,12 @@ export default function ConfiguracionPage() {
         ))}
       </div>
       {tab === 'perfil' && <Perfil />}
-      {tab === 'seguridad' && <Seguridad />}
+      {tab === 'seguridad' && (
+        <>
+          <Seguridad />
+          <PreferenciasAlertas />
+        </>
+      )}
       {tab === 'cuentas' && <Cuentas />}
       {tab === 'categorizacion' && <ConfigCategorizacion />}
     </>
@@ -53,7 +58,7 @@ function Perfil() {
   async function guardar(e: FormEvent) {
     e.preventDefault()
     try {
-      const r = await auth.actualizarPerfil(nombre)
+      const r = await auth.actualizarPerfil({ nombre })
       actualizarUsuario(r.usuario)
       setMsg({ tipo: 'ok', texto: r.mensaje })
     } catch (err) {
@@ -130,6 +135,45 @@ function Seguridad() {
           </button>
         </div>
       </form>
+    </Card>
+  )
+}
+
+/** Fase 5 (H0013): recibir por correo las alertas de severidad alta y crítica. */
+function PreferenciasAlertas() {
+  const { usuario, actualizarUsuario } = useAuth()
+  const [msg, setMsg] = useState<Msg>(null)
+  const activo = usuario?.alertas_correo ?? true
+
+  async function cambiar(valor: boolean) {
+    try {
+      const r = await auth.actualizarPerfil({ alertas_correo: valor })
+      actualizarUsuario(r.usuario)
+      setMsg({
+        tipo: 'ok',
+        texto: valor
+          ? 'Vas a recibir las alertas críticas por correo.'
+          : 'Dejaste de recibir alertas por correo. Las vas a seguir viendo en la app.',
+      })
+    } catch (err) {
+      setMsg({ tipo: 'error', texto: mensajeDeError(err) })
+    }
+  }
+
+  return (
+    <Card eyebrow="Notificaciones" titulo="Alertas de quiebre de caja" etiqueta="Alertas por correo">
+      <div className="pila" style={{ maxWidth: 520 }}>
+        <label className="check">
+          <input type="checkbox" checked={activo} onChange={(e) => void cambiar(e.target.checked)} />
+          <span>
+            <strong>Recibir por correo las alertas de severidad alta y crítica</strong>
+            <br />
+            Saldo negativo, quiebre de caja proyectado o déficits recurrentes. Las demás alertas se muestran solo en la
+            app.
+          </span>
+        </label>
+        {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
+      </div>
     </Card>
   )
 }

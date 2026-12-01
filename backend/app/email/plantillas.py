@@ -33,3 +33,15 @@ def recuperacion(nombre: str, enlace: str) -> tuple[str, str]:
         "correo: tu contraseña actual sigue funcionando.\n"
     )
     return asunto, texto
+
+
+def alerta(nombre: str, titulo: str, mensaje: str, enlace: str) -> tuple[str, str]:
+    asunto = f"Fluxus: {titulo}"
+    texto = (
+        f"Hola {nombre}:\n\n"
+        f"{mensaje}\n\n"
+        f"Mirá el detalle en el centro de alertas: {enlace}\n\n"
+        "Las proyecciones son estimaciones y no constituyen asesoramiento financiero. "
+        "Podés dejar de recibir estos correos desde Configuración > Seguridad.\n"
+    )
+    return asunto, texto

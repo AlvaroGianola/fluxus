@@ -4,6 +4,7 @@ import RutaProtegida from './auth/RutaProtegida.tsx'
 import AppLayout from './layout/AppLayout.tsx'
 import { MonedaProvider } from './layout/MonedaContext.tsx'
 import ActivarPage from './pages/ActivarPage.tsx'
+import AlertasPage from './pages/AlertasPage.tsx'
 import ConfiguracionPage from './pages/ConfiguracionPage.tsx'
 import DashboardPage from './pages/DashboardPage.tsx'
 import HealthPage from './pages/HealthPage.tsx'
@@ -27,6 +28,7 @@ export function AppRoutes() {
         <Route index element={<DashboardPage />} />
         <Route path="movimientos" element={<MovimientosPage />} />
         <Route path="configuracion" element={<ConfiguracionPage />} />
+        <Route path="alertas" element={<AlertasPage />} />
       </Route>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/registro" element={<RegistroPage />} />

@@ -638,12 +638,23 @@ def cambiar_password(
 
 
 def actualizar_perfil(
-    session: Session, *, usuario: Usuario, nombre: str, ahora: datetime, ip: str | None
+    session: Session,
+    *,
+    usuario: Usuario,
+    nombre: str | None,
+    ahora: datetime,
+    ip: str | None,
+    alertas_correo: bool | None = None,
 ) -> Usuario:
-    nombre = nombre.strip()
-    if not nombre or len(nombre) > 100:
+    if nombre is None and alertas_correo is None:
         raise AppError(422, "DATOS_INVALIDOS", mensajes.PERFIL_DATOS_INVALIDOS)
-    usuario.nombre = nombre
+    if nombre is not None:
+        nombre = nombre.strip()
+        if not nombre or len(nombre) > 100:
+            raise AppError(422, "DATOS_INVALIDOS", mensajes.PERFIL_DATOS_INVALIDOS)
+        usuario.nombre = nombre
+    if alertas_correo is not None:
+        usuario.alertas_correo = alertas_correo
     auditar(
         session,
         accion="PERFIL_MODIFICADO",

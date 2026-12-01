@@ -12,8 +12,9 @@ import {
   Sparkles,
   Wand2,
 } from 'lucide-react'
-import type { Moneda } from '../api/client.ts'
+import { EVENTO_DATOS, prospectiva, type Moneda } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import { Campana } from '../components/alertas.tsx'
 import { MONEDAS } from '../utils/formato.ts'
 import { useMoneda } from './MonedaContext.tsx'
 
@@ -21,6 +22,7 @@ const TITULOS: Record<string, string> = {
   '/': 'Dashboard financiero',
   '/movimientos': 'Movimientos financieros',
   '/configuracion': 'Configuración',
+  '/alertas': 'Centro de alertas',
 }
 
 export default function AppLayout() {
@@ -45,6 +47,19 @@ export default function AppLayout() {
 }
 
 function Sidebar({ abierta }: { abierta: boolean }) {
+  const [sinLeer, setSinLeer] = useState(0)
+
+  useEffect(() => {
+    const cargar = () =>
+      void prospectiva
+        .alertas()
+        .then((r) => setSinLeer(r.no_leidas))
+        .catch(() => undefined)
+    cargar()
+    window.addEventListener(EVENTO_DATOS, cargar)
+    return () => window.removeEventListener(EVENTO_DATOS, cargar)
+  }, [])
+
   return (
     <aside className={`sidebar ${abierta ? 'abierta' : ''}`} aria-label="Navegación principal">
       <Link to="/" className="logo-card">
@@ -61,13 +76,13 @@ function Sidebar({ abierta }: { abierta: boolean }) {
         <NavLink to="/movimientos">
           <Shuffle size={18} /> Movimientos
         </NavLink>
-        {/* Simulador (CU-07, Fase 6) y Alertas (CU-06, Fase 5): todavía no disponibles. */}
+        {/* Simulador (CU-07): llega en la Fase 6. */}
         <span className="nav-deshabilitado" aria-disabled="true" title="Disponible en una próxima versión">
           <Wand2 size={18} /> Simulador <span className="badge">Pronto</span>
         </span>
-        <span className="nav-deshabilitado" aria-disabled="true" title="Disponible en una próxima versión">
-          <Bell size={18} /> Alertas <span className="badge">Pronto</span>
-        </span>
+        <NavLink to="/alertas">
+          <Bell size={18} /> Alertas {sinLeer > 0 && <span className="badge peligro">{sinLeer}</span>}
+        </NavLink>
         <NavLink to="/configuracion">
           <Settings size={18} /> Configuración
         </NavLink>
@@ -80,7 +95,7 @@ function Sidebar({ abierta }: { abierta: boolean }) {
           <div>
             <strong style={{ color: '#fff', fontSize: '0.88rem' }}>Proyección inteligente</strong>
             <p className="muted" style={{ fontSize: '0.75rem' }}>
-              Próximamente: saldo de fin de mes y alertas de quiebre de caja.
+              Basada en tus hábitos: saldo de fin de mes y alertas de quiebre de caja.
             </p>
           </div>
         </div>
@@ -130,6 +145,7 @@ function Topbar({ titulo, onMenu }: { titulo: string; onMenu: () => void }) {
             <option key={m}>{m}</option>
           ))}
         </select>
+        <Campana />
         <MenuUsuario />
       </div>
     </header>

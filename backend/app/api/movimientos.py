@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from app.api.deps import ClockDep, SessionDep, UsuarioActual, client_ip
+from app.api.deps import ClockDep, MailerDep, SessionDep, UsuarioActual, client_ip
 from app.core import mensajes
 from app.core.errors import AppError
 from app.core.tiempo import a_local
@@ -28,6 +28,7 @@ from app.schemas.finanzas import (
     SaldoOut,
     TotalesOut,
 )
+from app.services import alertas as svc_alertas
 from app.services import balances as svc_balances
 from app.services import movimientos as svc
 from app.services import resumen as svc_resumen
@@ -66,6 +67,7 @@ def registrar(
     usuario: UsuarioActual,
     session: SessionDep,
     clock: ClockDep,
+    mailer: MailerDep,
 ) -> RegistroMovimientoOut:
     r = svc.registrar(
         session,
@@ -82,12 +84,14 @@ def registrar(
         ip=client_ip(request),
     )
     session.refresh(r.movimiento)
-    return RegistroMovimientoOut(
+    respuesta = RegistroMovimientoOut(
         mensaje=r.mensaje,
         advertencia=r.advertencia,
         saldo_resultante=r.saldo_resultante,
         movimiento=movimiento_out(r.movimiento),
     )
+    svc_alertas.reevaluar_seguro(session, usuario.id, clock.now(), mailer)
+    return respuesta
 
 
 def _filtros(q: FiltrosBase) -> svc.Filtros:
@@ -184,6 +188,7 @@ def modificar(
     usuario: UsuarioActual,
     session: SessionDep,
     clock: ClockDep,
+    mailer: MailerDep,
 ) -> MovimientoRespuesta:
     cambios = datos.model_dump(exclude_unset=True)
     if "tipo" in cambios and cambios["tipo"]:
@@ -196,7 +201,9 @@ def modificar(
         ahora=clock.now(),
         ip=client_ip(request),
     )
-    return MovimientoRespuesta(mensaje=mensajes.MODIFICAR_OK, movimiento=movimiento_out(mov))
+    respuesta = MovimientoRespuesta(mensaje=mensajes.MODIFICAR_OK, movimiento=movimiento_out(mov))
+    svc_alertas.reevaluar_seguro(session, usuario.id, clock.now(), mailer)
+    return respuesta
 
 
 @router.delete("/movimientos/{movimiento_id}", response_model=MensajeOut)
@@ -206,6 +213,7 @@ def eliminar(
     usuario: UsuarioActual,
     session: SessionDep,
     clock: ClockDep,
+    mailer: MailerDep,
 ) -> MensajeOut:
     svc.eliminar(
         session,
@@ -214,7 +222,9 @@ def eliminar(
         ahora=clock.now(),
         ip=client_ip(request),
     )
-    return MensajeOut(mensaje=mensajes.ELIMINAR_OK)
+    respuesta = MensajeOut(mensaje=mensajes.ELIMINAR_OK)
+    svc_alertas.reevaluar_seguro(session, usuario.id, clock.now(), mailer)
+    return respuesta
 
 
 @router.get("/balances", response_model=BalanceOut)

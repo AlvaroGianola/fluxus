@@ -49,6 +49,7 @@ class UsuarioOut(BaseModel):
     email: str
     rol: str
     ultimo_login: datetime | None
+    alertas_correo: bool = True
 
 
 class SesionOut(BaseModel):
@@ -80,7 +81,8 @@ class CambiarPasswordIn(BaseModel):
 
 
 class PerfilIn(BaseModel):
-    nombre: str = Field(max_length=200)
+    nombre: str | None = Field(default=None, max_length=200)
+    alertas_correo: bool | None = None  # Fase 5: alertas ALTA/CRITICA por correo
 
 
 class PerfilOut(BaseModel):

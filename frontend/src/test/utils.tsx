@@ -114,8 +114,64 @@ export const METRICAS = {
   },
 }
 
+export const PROYECCION = {
+  moneda: 'ARS',
+  saldo_actual: '1901408.00',
+  cierre_mes: { mes: '2026-12', saldo_inicial: '1800000.00', saldo_final: '2100000.00', inferior: '2000000.00', superior: '2200000.00' },
+  meses: ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'].map((mes, i) => ({
+    mes,
+    saldo_inicial: String(1800000 + i * 300000),
+    saldo_final: String(2100000 + i * 300000),
+    inferior: String(2000000 + i * 250000),
+    superior: String(2200000 + i * 350000),
+  })),
+  serie: Array.from({ length: 62 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 11, 2 + i))
+    const v = 1900000 + i * 6000
+    return { fecha: d.toISOString().slice(0, 10), saldo: String(v), inferior: String(v - 50000), superior: String(v + 50000) }
+  }),
+  recurrentes: [
+    { descripcion: 'sueldo', tipo: 'INGRESO', monto: '950000.00', dia: 1 },
+    { descripcion: 'alquiler', tipo: 'GASTO', monto: '-280000.00', dia: 3 },
+  ],
+  neto_recurrente_mensual: '670000.00',
+  neto_variable_mensual: '-370000.00',
+  meses_historial: 5,
+  parcial: false,
+  confianza: '0.84',
+  fecha_quiebre: null,
+  dias_hasta_quiebre: null,
+  sin_datos: false,
+  mensaje: null,
+  aviso: 'Las proyecciones son estimaciones y no constituyen asesoramiento financiero.',
+  modelo: 'proyeccion-saldo-1.0.0',
+}
+
+export const ALERTA = {
+  id: 'a1',
+  tipo: 'QUIEBRE_CAJA',
+  severidad: 'ALTA',
+  titulo: 'Quiebre de caja proyectado (ARS)',
+  mensaje: 'Alerta financiera: su saldo proyectado es insuficiente. Revise sus movimientos.',
+  estado: 'ACTIVA',
+  moneda: 'ARS',
+  datos: { dias: 12 },
+  fecha_creacion: '2026-12-01T12:00:00-03:00',
+  fecha_lectura: null,
+  fecha_resolucion: null,
+}
+
+export const SIN_ALERTAS = { items: [] as unknown[], vigentes: 0, no_leidas: 0, nivel_riesgo: 'BAJO' }
+
 /** Rutas comunes de una sesión iniciada (refresh OK + cuentas + categorías + resumen). */
 export const CON_SESION = {
+  'GET /proyeccion': { status: 200, body: PROYECCION as unknown },
+  'GET /proyeccion/precision': {
+    status: 200,
+    body: { moneda: 'ARS', meses_evaluados: 0, mae: null, mape: null, wape: null, umbral_mape: '0', detalle: [], mensaje: 'Todavía no hay meses cerrados suficientes.' } as unknown,
+  },
+  'GET /alertas': { status: 200, body: SIN_ALERTAS as unknown },
+  'GET /notificaciones': { status: 200, body: { items: [], no_leidas: 0 } as unknown },
   'GET /categorizacion/metricas': { status: 200, body: METRICAS },
   'GET /reglas': { status: 200, body: [] as unknown },
   'POST /categorizacion/sugerir': {

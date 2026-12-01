@@ -27,6 +27,7 @@ export interface Usuario {
   email: string
   rol: string
   ultimo_login: string | null
+  alertas_correo?: boolean
 }
 
 export interface Sesion {
@@ -89,16 +90,31 @@ export function refreshSession(): Promise<Sesion | null> {
   return refreshEnCurso
 }
 
+/** Evento global: un cambio en movimientos o cuentas puede crear o resolver alertas
+ * (CU-06 en tiempo real). La barra superior y el dashboard lo escuchan para recargar. */
+export const EVENTO_DATOS = 'fluxus:datos-cambiados'
+const RUTAS_QUE_CAMBIAN_DATOS = /^\/(movimientos|cuentas|importaciones)/
+
+function avisarCambio(path: string, method: Opciones['method']): void {
+  if (method && method !== 'GET' && RUTAS_QUE_CAMBIAN_DATOS.test(path)) {
+    window.dispatchEvent(new Event(EVENTO_DATOS))
+  }
+}
+
 /** Request autenticado: si el access token venció, renueva la sesión y reintenta una vez. */
 export async function apiAuth<T>(path: string, opciones: Omit<Opciones, 'auth'> = {}): Promise<T> {
+  let r: T
   try {
-    return await rawRequest<T>(path, { ...opciones, auth: true })
+    r = await rawRequest<T>(path, { ...opciones, auth: true })
   } catch (e) {
     if (e instanceof ApiError && e.status === 401 && (await refreshSession())) {
-      return rawRequest<T>(path, { ...opciones, auth: true })
+      r = await rawRequest<T>(path, { ...opciones, auth: true })
+    } else {
+      throw e
     }
-    throw e
   }
+  avisarCambio(path, opciones.method)
+  return r
 }
 
 export function apiPost<T>(path: string, body?: unknown): Promise<T> {
@@ -131,8 +147,8 @@ export const auth = {
       method: 'POST',
       body: { actual, nueva, confirmacion },
     }),
-  actualizarPerfil: (nombre: string) =>
-    apiAuth<{ mensaje: string; usuario: Usuario }>('/me', { method: 'PATCH', body: { nombre } }),
+  actualizarPerfil: (cambios: { nombre?: string; alertas_correo?: boolean }) =>
+    apiAuth<{ mensaje: string; usuario: Usuario }>('/me', { method: 'PATCH', body: cambios }),
 }
 
 // ---- Salud
@@ -266,7 +282,7 @@ export type FiltrosHistorico = Partial<{
   desplazamiento: number
 }>
 
-function query(filtros: FiltrosHistorico): string {
+function query(filtros: Record<string, unknown>): string {
   const p = new URLSearchParams()
   for (const [k, v] of Object.entries(filtros)) if (v !== undefined && v !== '') p.set(k, String(v))
   const s = p.toString()
@@ -424,6 +440,100 @@ export const categorizacion = {
       { method: 'POST', body: { descripcion, monto: monto || undefined } },
     ),
   metricas: () => apiAuth<MetricasCategorizacion>('/categorizacion/metricas'),
+}
+
+// ---- Proyección (CU-09), alertas (CU-06) y notificaciones (H0013)
+export interface MesProyectado {
+  mes: string
+  saldo_inicial: string
+  saldo_final: string
+  inferior: string
+  superior: string
+}
+
+export interface PuntoProyectado {
+  fecha: string
+  saldo: string
+  inferior: string
+  superior: string
+}
+
+export interface Proyeccion {
+  moneda: Moneda
+  saldo_actual: string
+  cierre_mes: MesProyectado | null
+  meses: MesProyectado[]
+  serie: PuntoProyectado[]
+  recurrentes: { descripcion: string; tipo: 'INGRESO' | 'GASTO'; monto: string; dia: number }[]
+  neto_recurrente_mensual: string
+  neto_variable_mensual: string
+  meses_historial: number
+  parcial: boolean
+  confianza: string
+  fecha_quiebre: string | null
+  dias_hasta_quiebre: number | null
+  sin_datos: boolean
+  mensaje: string | null
+  aviso: string
+  modelo: string
+}
+
+export interface Precision {
+  moneda: Moneda
+  meses_evaluados: number
+  mae: string | null
+  mape: string | null
+  wape: string | null
+  umbral_mape: string
+  detalle: { mes: string; proyectado: string; real: string; error: string; meses_historial: number }[]
+  mensaje: string | null
+}
+
+export type Severidad = 'INFO' | 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA'
+export type EstadoAlerta = 'ACTIVA' | 'LEIDA' | 'RESUELTA'
+export type NivelRiesgo = 'BAJO' | 'MEDIO' | 'ALTO'
+
+export interface Alerta {
+  id: string
+  tipo: 'QUIEBRE_CAJA' | 'SALDO_BAJO' | 'GASTO_ALTO' | 'SUSCRIPCION' | 'OTRA'
+  severidad: Severidad
+  titulo: string
+  mensaje: string
+  estado: EstadoAlerta
+  moneda: Moneda | null
+  datos: Record<string, unknown> | null
+  fecha_creacion: string
+  fecha_lectura: string | null
+  fecha_resolucion: string | null
+}
+
+export interface Alertas {
+  items: Alerta[]
+  vigentes: number
+  no_leidas: number
+  nivel_riesgo: NivelRiesgo
+}
+
+export interface Notificacion {
+  id: string
+  tipo: string
+  titulo: string
+  mensaje: string
+  data: { alerta_id?: string; severidad?: Severidad; correo?: string } | null
+  fecha_creacion: string
+  leida: boolean
+}
+
+export const prospectiva = {
+  proyeccion: (moneda: Moneda) => apiAuth<Proyeccion>(`/proyeccion?moneda=${moneda}`),
+  precision: (moneda: Moneda) => apiAuth<Precision>(`/proyeccion/precision?moneda=${moneda}`),
+  alertas: (filtros: { estado?: 'VIGENTES' | EstadoAlerta | 'TODAS'; severidad?: Severidad } = {}) =>
+    apiAuth<Alertas>(`/alertas${query(filtros)}`),
+  leerAlerta: (id: string) => apiAuth<Alerta>(`/alertas/${id}/leer`, { method: 'POST' }),
+  leerTodasAlertas: () => apiAuth<{ mensaje: string }>('/alertas/leer-todas', { method: 'POST' }),
+  notificaciones: () => apiAuth<{ items: Notificacion[]; no_leidas: number }>('/notificaciones'),
+  leerNotificacion: (id: string) => apiAuth<{ mensaje: string }>(`/notificaciones/${id}/leer`, { method: 'POST' }),
+  leerTodasNotificaciones: () => apiAuth<{ mensaje: string }>('/notificaciones/leer-todas', { method: 'POST' }),
 }
 
 /** Descarga autenticada (CSV): baja el archivo con el token y lo entrega al navegador. */

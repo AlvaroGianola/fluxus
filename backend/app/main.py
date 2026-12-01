@@ -3,7 +3,16 @@
 from fastapi import FastAPI
 from slowapi.errors import RateLimitExceeded
 
-from app.api import auth, categorizacion, cuentas, health, importacion, me, movimientos
+from app.api import (
+    auth,
+    categorizacion,
+    cuentas,
+    health,
+    importacion,
+    me,
+    movimientos,
+    proyeccion,
+)
 from app.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.rate_limit import limiter, rate_limit_handler
@@ -34,6 +43,7 @@ def create_app() -> FastAPI:
     app.include_router(importacion.router, prefix="/api")
     app.include_router(movimientos.router, prefix="/api")
     app.include_router(categorizacion.router, prefix="/api")
+    app.include_router(proyeccion.router, prefix="/api")
     return app
 
 

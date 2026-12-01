@@ -19,8 +19,13 @@ def me(usuario: UsuarioActual) -> UsuarioOut:
 def actualizar_perfil(
     request: Request, datos: PerfilIn, usuario: UsuarioActual, session: SessionDep, clock: ClockDep
 ) -> PerfilOut:
-    """CU-18 (agregado)."""
+    """CU-18 (agregado): nombre y preferencia de alertas por correo."""
     u = svc.actualizar_perfil(
-        session, usuario=usuario, nombre=datos.nombre, ahora=clock.now(), ip=client_ip(request)
+        session,
+        usuario=usuario,
+        nombre=datos.nombre,
+        alertas_correo=datos.alertas_correo,
+        ahora=clock.now(),
+        ip=client_ip(request),
     )
     return PerfilOut(mensaje=mensajes.PERFIL_ACTUALIZADO, usuario=UsuarioOut.model_validate(u))

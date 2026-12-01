@@ -6,7 +6,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Request, status
 from sqlalchemy import or_, select
 
-from app.api.deps import ClockDep, SessionDep, UsuarioActual, client_ip
+from app.api.deps import ClockDep, MailerDep, SessionDep, UsuarioActual, client_ip
 from app.core import mensajes
 from app.models import Categoria, Cuenta
 from app.schemas.auth import MensajeOut
@@ -18,6 +18,7 @@ from app.schemas.finanzas import (
     CuentaRespuesta,
     SaldoOut,
 )
+from app.services import alertas as svc_alertas
 from app.services import cuentas as svc
 from app.services.balances import saldos_de
 from app.services.movimientos import parse_monto
@@ -54,6 +55,7 @@ def crear(
     usuario: UsuarioActual,
     session: SessionDep,
     clock: ClockDep,
+    mailer: MailerDep,
 ) -> CuentaRespuesta:
     saldo: Decimal | None = None
     if datos.saldo_inicial not in (None, "", 0):
@@ -69,7 +71,9 @@ def crear(
         ahora=clock.now(),
         ip=client_ip(request),
     )
-    return CuentaRespuesta(mensaje=mensajes.CUENTA_CREADA, cuenta=cuenta_out(cuenta))
+    respuesta = CuentaRespuesta(mensaje=mensajes.CUENTA_CREADA, cuenta=cuenta_out(cuenta))
+    svc_alertas.reevaluar_seguro(session, usuario.id, clock.now(), mailer)
+    return respuesta
 
 
 @router.patch("/cuentas/{cuenta_id}", response_model=CuentaRespuesta)
@@ -100,6 +104,7 @@ def eliminar(
     usuario: UsuarioActual,
     session: SessionDep,
     clock: ClockDep,
+    mailer: MailerDep,
 ) -> MensajeOut:
     mensaje = svc.eliminar(
         session,
@@ -108,7 +113,9 @@ def eliminar(
         ahora=clock.now(),
         ip=client_ip(request),
     )
-    return MensajeOut(mensaje=mensaje)
+    respuesta = MensajeOut(mensaje=mensaje)
+    svc_alertas.reevaluar_seguro(session, usuario.id, clock.now(), mailer)
+    return respuesta
 
 
 @router.get("/categorias", response_model=list[CategoriaOut])

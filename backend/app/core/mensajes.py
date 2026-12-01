@@ -186,3 +186,35 @@ REGLA_CREADA = "La regla fue creada. Se aplica a los próximos gastos."
 REGLA_ACTUALIZADA = "La regla fue actualizada."
 REGLA_ELIMINADA = "La regla fue eliminada."
 RECATEGORIZADOS = "Se recategorizaron {} gastos. Las categorías elegidas a mano no se modificaron."
+
+# CU-09 — Proyectar gastos / CU-08 — Consultar salud financiera
+PROYECCION_PARCIAL = (  # CU-09 A1
+    "Proyección parcial: hay menos de 3 meses de historial, así que la precisión es baja. "
+    "Mejora a medida que registres movimientos."
+)
+SALUD_SIN_DATOS = (  # CU-08 A1
+    "No hay información financiera suficiente para mostrar. Registra movimientos para "
+    "visualizar su salud financiera."
+)
+PROYECCION_AVISO = "Las proyecciones son estimaciones y no constituyen asesoramiento financiero."
+PRECISION_SIN_DATOS = (
+    "Todavía no hay meses cerrados suficientes para medir la precisión de la proyección."
+)
+
+# CU-06 — Avisar quiebre de caja (textos del TP)
+ALERTA_QUIEBRE = (  # curso normal
+    "Alerta financiera: su saldo proyectado es insuficiente. Revise sus movimientos."
+)
+ALERTA_TENDENCIA = (  # A1 — riesgo moderado
+    "Advertencia: su saldo está disminuyendo. Se recomienda revisar sus gastos próximos."
+)
+ALERTA_CRITICA = (  # A2 — riesgo crítico
+    "Alerta crítica: su saldo es negativo o ha alcanzado cero. Se requiere acción inmediata."
+)
+ALERTA_DEFICIT = (  # A2 — déficits recurrentes
+    "Alerta crítica: su balance disminuyó {} meses consecutivos. Se requiere acción inmediata."
+)
+ALERTA_NO_ENCONTRADA = "La alerta no existe o no está disponible."
+NOTIFICACION_NO_ENCONTRADA = "La notificación no existe o no está disponible."
+ALERTAS_LEIDAS = "Se marcaron {} alertas como leídas."
+NOTIFICACIONES_LEIDAS = "Se marcaron {} notificaciones como leídas."

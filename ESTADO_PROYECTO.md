@@ -1,19 +1,20 @@
 # ESTADO_PROYECTO.md — Fluxus
 
-_Última actualización: 30/11/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19 y Fase 4)_
+_Última actualización: 01/12/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19, Fase 4 y Fase 5)_
 
 ## Estado general
-**Último trabajo:** Fase 4, categorización automática de gastos (CU-05 · H0006–H0008, ADR-0014), con los tests en verde. **Todavía no tiene commit:** se espera el OK del usuario.
+**Último trabajo:** Fase 5, proyección del saldo y alertas de quiebre de caja (CU-09, CU-06 · H0009–H0013, ADR-0015), con los tests en verde. **Todavía no tiene commit:** se espera el OK del usuario.
 
-Antes: CU-19, importación desde CSV o Excel (`60c7d96`, en `origin/main`, CI en verde); rediseño de la UI y CU-16, CU-17 y CU-18 (`92aba35`).
+Antes: Fase 4 (`17ca440`, en `origin/main`, CI en verde); CU-19, importación desde CSV o Excel (`60c7d96`); rediseño de la UI y CU-16, CU-17 y CU-18 (`92aba35`).
 
 - Fase 0: terminada (commit `ade3125`).
 - Fase 2: terminada (commit `cffa99e`, en `origin/main`, CI de GitHub en verde).
 - Fase 3: terminada (commit `3ce751e`, en `origin/main`).
 - **Parte visual de la Fase 7: adelantada** (ADR-0012). La Fase 7 queda reducida a las tarjetas prospectivas, el centro de alertas, el simulador y las pruebas E2E.
 - **Fase 1: diferida** por decisión del usuario. Se desarrolla e itera en local; el usuario se encarga más adelante del despliegue.
-- **Fase 4:** terminada (sin commit todavía).
-- **Próxima:** Fase 5 (proyección del saldo y alertas: CU-09, CU-06 · H0009–H0013). Hay que planificarla y esperar la aprobación.
+- **Fase 4:** terminada (`17ca440`).
+- **Fase 5:** terminada (sin commit todavía).
+- **Próxima:** Fase 6 (simulador what-if: CU-07 · H0014, H0015). Hay que planificarla y esperar la aprobación.
 
 Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP está en `docs/especificacion/` y queda ignorado por git porque tiene datos personales. El texto extraído para consultarlo se puede regenerar con pypdf en un contenedor; ver la sección de notas.
 
@@ -59,6 +60,74 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 - **Verificación manual:**
   - Seed cargado y saldos de las 3 cuentas consistentes con sus movimientos.
   - En el navegador: login con el usuario sintético, totales correctos, histórico con filtros combinados, edición de un monto con el balance recalculado (+$100 reflejado en Visa y en el total).
+
+### Sesión 2 — Fase 5: proyección y alertas (CU-09, CU-06 · H0009–H0013, ADR-0015)
+- **Modelo (`backend/app/ml/proyeccion.py`, funciones puras):**
+  - Saldo futuro = saldo actual + compromisos recurrentes (una vez por mes, en el 75 % de los meses, monto estable) + flujo variable.
+  - El flujo variable usa `LinearRegression` sobre los últimos 6 meses cerrados, con los atípicos recortados por MAD. La pendiente no se extrapola: el backtest mostró que empeoraba el error.
+  - Banda del 80 %, serie diaria, fecha de quiebre, déficits consecutivos y confianza.
+  - Proyección parcial con menos de 3 meses (CU-09 A1).
+- **Validación (H0011, D5):**
+  - Backtest sintético con 60 usuarios × 12 meses (`app/ml/dataset_proyeccion.py`, `python -m app.ml.evaluar_proyeccion`).
+  - **MAPE 10,3 % (≤ 15 %, cumple)**, WAPE 6,7 %, MAE $162.295 y MAPE bruto 30 % (informado). Informe en `ml/reportes/proyeccion.md`.
+  - El mismo backtest corre con los datos de cada usuario (`/api/proyeccion/precision`).
+- **Datos:** migración `0006` con:
+  - `modelo_predictivo` (Tabla 8, con métricas que calcula el worker).
+  - `proyeccion_mensual` (Tabla 10 con moneda e intervalo; absorbe la 9).
+  - `alerta` (Tabla 13, con `clave` única entre las vigentes, `datos` y `fecha_resolucion`).
+  - `notificacion` (Tabla 14).
+  - `usuario.alertas_correo`.
+- **Motor de alertas (`app/services/alertas.py`):**
+  - CRITICA cuando el saldo es ≤ 0 o hay 3 o más meses de déficit.
+  - ALTA cuando se proyecta un quiebre en 30 días o menos.
+  - MEDIA cuando el neto proyectado es negativo.
+  - BAJA para gasto alto en una categoría o un cobro recurrente duplicado.
+  - Mensajes textuales del CU-06; deduplicación por clave y resolución automática.
+- **Cuándo corre:**
+  - En tiempo real, después de cada alta, edición o baja de movimientos, alta o archivo de cuentas e importar o deshacer.
+  - Un fallo del motor nunca rompe la operación.
+  - Job nocturno a las 04:00; métricas del modelo al iniciar el worker y los domingos.
+- **Canales (H0013):** notificación en la app siempre; correo para ALTA y CRITICA si el usuario no lo desactivó. El resultado queda en `notificacion.data.correo`.
+- **API:**
+  - `GET /api/proyeccion` y `GET /api/proyeccion/precision`.
+  - `GET /api/alertas`, `POST /api/alertas/{id}/leer` y `POST /api/alertas/leer-todas`.
+  - `GET /api/notificaciones`, `POST /api/notificaciones/{id}/leer` y `POST /api/notificaciones/leer-todas`.
+  - `PATCH /api/me` con `alertas_correo`.
+- **Frontend:**
+  - Dashboard según el prototipo:
+    - KPIs de saldo proyectado y riesgo.
+    - Gráfico real + proyectado con banda.
+    - Tarjeta oscura "Alertas inteligentes".
+    - Tarjetas de proyección (1, 3 y 6 meses, días al descubierto, confianza) y de recurrentes.
+  - **Centro de alertas** (`/alertas`): pestañas, filtro por severidad, marcar leídas y tabla de precisión.
+  - **Campana de notificaciones**, Alertas habilitado en el menú con contador y preferencia de correo en Configuración → Seguridad.
+  - Un evento global (`fluxus:datos-cambiados`) recarga todo después de cada cambio.
+- **Tests:**
+  - Backend: 310 (39 nuevos). Cubren el modelo, el backtest con MAPE ≤ 15 %, la API y el guardado, cada regla, la deduplicación y resolución, los canales (correo, desactivado, SMTP caído), que un fallo no bloquee, la propiedad, el job nocturno, las métricas y la migración.
+  - Frontend: 52 (8 nuevos).
+- **Verificación en el stack real (navegador):**
+  - Dashboard con la proyección del seed: riesgo BAJO; recurrentes sueldo y alquiler.
+  - Un gasto de $2,5 M generó al instante la alerta CRITICA y la BAJA. Llegó el correo a mailpit (`correo: ENVIADO`), la campana mostró 2 y el riesgo pasó a ALTO.
+  - Marcar leída funcionó; al borrar el gasto, las dos alertas quedaron RESUELTAS.
+  - Vista móvil sin scroll horizontal.
+- **Archivos nuevos:**
+  - Backend:
+    - `app/models/proyeccion.py`, `alembic/versions/0006_proyeccion_alertas.py`.
+    - `app/ml/{proyeccion,dataset_proyeccion,evaluar_proyeccion}.py`.
+    - `app/services/{proyeccion,alertas}.py`, `app/schemas/proyeccion.py`, `app/api/proyeccion.py`.
+    - `tests/{historia,test_proyeccion,test_alertas}.py`.
+  - Frontend: `pages/AlertasPage.tsx` (+ test), `components/alertas.tsx`, `utils/alertas.ts`.
+  - Docs: `docs/adr/0015-proyeccion-y-alertas.md`, `ml/reportes/proyeccion.{md,json}`.
+- **Archivos modificados:**
+  - Backend:
+    - API: `api/{movimientos,cuentas,importacion}.py` (reevaluación), `api/{deps,me}.py`, `main.py`.
+    - Datos y esquemas: `models/{__init__,usuario}.py`, `schemas/auth.py`.
+    - Servicios y soporte: `services/auth.py`, `jobs/worker.py`, `email/plantillas.py`, `core/mensajes.py`.
+    - Config y tests: `pyproject.toml`, `tests/test_migrations.py`.
+  - Frontend:
+    - `api/client.ts`, `App.tsx`, `layout/AppLayout.tsx`.
+    - `pages/{DashboardPage,ConfiguracionPage}.tsx`, `components/graficos.tsx`, `index.css`.
+    - Tests: `test/utils.tsx`, `pages/App.test.tsx`.
 
 ### Sesión 2 — Fase 4: categorización automática (CU-05 · H0006–H0008, ADR-0014)
 - **Orden de decisión:** reglas del usuario → historial de correcciones manuales → modelo TF-IDF + regresión logística (umbral 0,55) → "Otros". Una categoría manual nunca se pisa.
@@ -180,14 +249,11 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
   - `test/utils.tsx`: el mock admite query string y agrega datos de sesión de ejemplo.
 
 ## Pendiente para el siguiente paso
-1. **Commit de la Fase 4 y push**, si el usuario lo aprueba.
-2. **Fase 5 (CU-09 proyección y CU-06 alertas · H0009–H0013):** leer los CU y las Tablas 8 a 14; proyección a 1, 3 y 6 meses (los AJUSTE se excluyen), job nocturno, motor de alertas con severidad, correo y avisos en la app; reporte de MAE y MAPE (D5). Hay que planificar y esperar la aprobación.
-3. **(Hecho) Fase 4 (NLP, CU-05 · H0006–H0008):**
-   - Leer CU-05 y las Tablas 6 y 7 (ReglaCategorizacion y CategorizacionAutomatica).
-   - Plan: dataset sintético, TF-IDF + regresión logística, reglas con prioridad, respaldo en "Otros", reclasificación manual e importación del CSV etiquetado.
-   - En el punto de integración, `movimientos.registrar` hoy asigna "Otros" cuando falta la categoría (`_resolver_categoria`); ahí se va a enchufar el clasificador.
-   - Hay que planificar y esperar la aprobación.
-4. **Fase 1 (diferida):** retomar el plan presentado en la sesión 2 cuando el usuario quiera desplegar.
+1. **Commit de la Fase 5 y push**, si el usuario lo aprueba.
+2. **Fase 6 (CU-07 simulador what-if · H0014, H0015):** leer CU-07 y las Tablas 11 y 12 (EscenarioSimulacion y EscenarioMovimiento). Hay que planificar y esperar la aprobación.
+   - **Punto de integración:** `app/ml/proyeccion.proyectar()` acepta cualquier lista de flujos. El escenario puede sumar sus movimientos simulados a los flujos reales sin tocar la base, y comparar el saldo mínimo de la serie diaria.
+   - **UI:** activar "Simulador" en el menú y los botones "Simular gasto futuro" del dashboard y "Ver simulador" de las alertas, hoy marcados "Pronto".
+3. **Fase 1 (diferida):** retomar el plan presentado en la sesión 2 cuando el usuario quiera desplegar.
 
 ## Decisiones técnicas tomadas
 | ID | Decisión |
@@ -219,6 +285,12 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 | N-2 | Un modelo global entrenado con un dataset sintético al construir la imagen; el `.joblib` no se versiona; los informes sí |
 | N-3 | H0008: test ≥ 85 % en comercios no vistos más "precisión observada" en uso real; la validación con datos reales queda a cargo del usuario |
 | N-4 | Tablas 6 y 7 implementadas (7 con `movimiento_id`, `metodo` y `corregida`); la Tabla 8 queda para la Fase 5 |
+| P-1 | Proyección = recurrentes + regresión lineal del flujo variable (sin extrapolar la pendiente), banda del 80 %, parcial con < 3 meses (ADR-0015) |
+| P-2 | Se proyecta el saldo consolidado de la moneda **incluidas las tarjetas de crédito** (ajuste respecto del plan, que las excluía); los AJUSTE no son flujo; una moneda que solo tiene tarjeta no alerta |
+| P-3 | H0011: MAPE sin saldos menores a ¼ del gasto mensual (D5) + WAPE + MAPE bruto informado; backtest sintético con test ≤ 15 % y backtest por usuario en la app |
+| P-4 | Tabla 9 absorbida por la 10; Tabla 13 con `clave`, `datos` y `fecha_resolucion`; estados ACTIVA, LEIDA y RESUELTA |
+| P-5 | Reglas CRITICA, ALTA, MEDIA y BAJA según el CU-06 más GASTO_ALTO y SUSCRIPCION; deduplicación por clave y resolución automática; riesgo ALTO, MEDIO o BAJO |
+| P-6 | Evaluación en tiempo real después de cada cambio (nunca bloquea) + job nocturno; correo solo para ALTA y CRITICA, enviado después del commit, con preferencia del usuario |
 
 ## Errores conocidos / notas
 - **Docker Desktop está instalado por usuario** (`%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`). Una terminal vieja puede no encontrar `docker`.
@@ -229,3 +301,6 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 - **Histórico paginado por offset:** alcanza para un usuario. Si el volumen crece, conviene pasar a paginado por keyset.
 - **Advertencia de deprecación de Starlette** sobre `httpx` en el TestClient: no afecta a los tests.
 - **Riesgos abiertos del plan:** R1, R3 y R6, los tres relevantes al desplegar.
+- **Alertas por moneda, sin conversión:** un usuario con ARS y USD recibe alertas separadas por moneda. Para consolidarlas haría falta un tipo de cambio.
+- **Confirmación nativa al borrar:** el `window.confirm` de Movimientos no se puede responder en el navegador del panel. Para las pruebas manuales se usó el servicio directo. Conviene reemplazarlo por un diálogo propio en la Fase 7.
+- **El correo de alertas se envía dentro del pedido.** Con un SMTP lento suma hasta `SMTP_TIMEOUT` segundos, aunque solo para alertas ALTA o CRITICA nuevas. Si molesta, se pasa a una cola o al worker.

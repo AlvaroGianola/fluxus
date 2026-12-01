@@ -1,0 +1,19 @@
+{
+  "modelo": "proyeccion-saldo-1.0.0",
+  "algoritmo": "recurrentes + LinearRegression (scikit-learn) sobre flujo variable mensual",
+  "semilla": 20261201,
+  "usuarios": 60,
+  "proyecciones_evaluadas": 540,
+  "mae": 162294.71,
+  "mape": 10.32,
+  "mape_meses": 504,
+  "mape_bruto": 30.11,
+  "wape": 6.72,
+  "mape_mediana": 3.75,
+  "mape_p90": 24.82,
+  "error_sobre_gasto_mensual": 12.82,
+  "mape_por_historial": {
+    "parcial (<3 meses)": 19.36,
+    "3+ meses": 10.32
+  }
+}
