@@ -3,6 +3,7 @@ import { Brain, Plus, RefreshCw, Sparkles, Trash2, Wand2 } from 'lucide-react'
 import { categorizacion, finanzas, mensajeDeError, type Regla } from '../api/client.ts'
 import { useCarga } from '../hooks/useCarga.ts'
 import Aviso, { type TipoAviso } from './Aviso.tsx'
+import { useConfirmar } from '../hooks/useConfirmar.ts'
 import { Campo, Card, Drawer, Esqueleto, Kpi, Vacio } from './ui.tsx'
 
 type Msg = { tipo: TipoAviso; texto: string } | null
@@ -155,6 +156,7 @@ export default function ConfigCategorizacion() {
 }
 
 function FilaRegla({ r, onAccion }: { r: Regla; onAccion: (fn: () => Promise<{ mensaje: string }>) => Promise<void> }) {
+  const confirmar = useConfirmar()
   const c = r.condiciones
   const monto = [c.monto_min && `≥ ${c.monto_min}`, c.monto_max && `≤ ${c.monto_max}`].filter(Boolean).join(' y ')
   return (
@@ -185,7 +187,11 @@ function FilaRegla({ r, onAccion }: { r: Regla; onAccion: (fn: () => Promise<{ m
           className="btn btn-fantasma btn-icono"
           aria-label={`Eliminar regla ${r.nombre}`}
           onClick={() => {
-            if (window.confirm(`¿Eliminar la regla "${r.nombre}"?`)) void onAccion(() => categorizacion.eliminarRegla(r.id))
+            void confirmar({ titulo: 'Eliminar regla', mensaje: `¿Eliminar la regla "${r.nombre}"?` }).then(
+              async (ok) => {
+                if (ok) await onAccion(() => categorizacion.eliminarRegla(r.id))
+              },
+            )
           }}
         >
           <Trash2 size={15} />

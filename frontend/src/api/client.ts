@@ -74,8 +74,19 @@ async function rawRequest<T>(path: string, { method = 'GET', body, auth }: Opcio
 // reusaría el token ya rotado y la API cerraría la sesión por detección de reúso.
 let refreshEnCurso: Promise<Sesion | null> | null = null
 
+/** La cookie de refresh es la misma en todas las pestañas: si dos renuevan a la vez,
+ * la segunda manda el token que la primera acaba de rotar y la API lo toma como reúso.
+ * Con Web Locks, la renovación se serializa entre pestañas y la segunda ya sale con la
+ * cookie nueva. Sin la API (navegadores viejos) queda solo la serialización por pestaña. */
+export const CANDADO_REFRESH = 'fluxus-refresh'
+
+function conCandadoEntrePestanas<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  return locks?.request ? locks.request(CANDADO_REFRESH, fn) : fn()
+}
+
 export function refreshSession(): Promise<Sesion | null> {
-  refreshEnCurso ??= rawRequest<Sesion>('/auth/refresh', { method: 'POST' })
+  refreshEnCurso ??= conCandadoEntrePestanas(() => rawRequest<Sesion>('/auth/refresh', { method: 'POST' }))
     .then((s) => {
       setAccessToken(s.access_token)
       return s

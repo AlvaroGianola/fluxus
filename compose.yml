@@ -2,6 +2,7 @@
 #   dev:    docker compose -f compose.yml -f compose.dev.yml up
 #   home:   compose.home.yml   (Fase 1, Cloudflare Tunnel)
 #   oracle: compose.oracle.yml (Fase 1, Caddy + HTTPS)
+#   e2e:    compose.e2e.yml    (Fase 7, ver scripts/e2e.ps1; usa .env.e2e vía FLUXUS_ENV_FILE)
 # La base nunca publica puertos.
 
 name: fluxus
@@ -11,18 +12,20 @@ x-backend: &backend
     context: ./backend
     target: prod
   image: ${FLUXUS_REGISTRY:-fluxus}/backend:${FLUXUS_TAG:-local}
-  env_file: .env
+  env_file: ${FLUXUS_ENV_FILE:-.env}
   restart: unless-stopped
 
 services:
   db:
     image: postgres:16-alpine
-    env_file: .env
+    env_file: ${FLUXUS_ENV_FILE:-.env}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Por TCP: durante la inicialización, el servidor temporal solo escucha en el
+      # socket Unix y daría "sano" antes de tiempo.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 20

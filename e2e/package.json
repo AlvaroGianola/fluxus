@@ -1,0 +1,19 @@
+{
+  "name": "fluxus-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Pruebas E2E de Fluxus (Playwright). Se corren con scripts/e2e.ps1 o scripts/e2e.sh, no a mano.",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.1",
+    "@playwright/test": "1.52.0",
+    "@types/node": "22.15.3",
+    "typescript": "5.8.3"
+  },
+  "overrides": {
+    "playwright-core": "1.52.0"
+  }
+}

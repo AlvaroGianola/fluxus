@@ -1,11 +1,11 @@
 # ESTADO_PROYECTO.md — Fluxus
 
-_Última actualización: 01/12/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19, Fases 4, 5 y 6)_
+_Última actualización: 01/12/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19, Fases 4, 5, 6 y 7)_
 
 ## Estado general
-**Último trabajo:** Fase 6, simulador what-if y recomendación de escenarios (CU-07 · H0014, H0015, ADR-0016), con los tests en verde (backend 347, frontend 60). **Todavía no tiene commit:** se espera el OK del usuario.
+**Último trabajo:** Fase 7: pruebas E2E con Playwright en un stack aislado, diálogo de confirmación propio, renovación de sesión entre pestañas y H0018 medido (CU-08 · H0017, H0018, ADR-0017). Tests en verde: backend 347, frontend 66 y E2E 12. **Todavía no tiene commit:** se espera el OK del usuario.
 
-Antes: Fase 5 (`b3e7115`, en `origin/main`); Fase 4 (`17ca440`, en `origin/main`, CI en verde); CU-19, importación desde CSV o Excel (`60c7d96`); rediseño de la UI y CU-16, CU-17 y CU-18 (`92aba35`).
+Antes: Fase 6 (`074b9a2`, en `origin/main`); Fase 5 (`b3e7115`, en `origin/main`); Fase 4 (`17ca440`, en `origin/main`, CI en verde); CU-19, importación desde CSV o Excel (`60c7d96`); rediseño de la UI y CU-16, CU-17 y CU-18 (`92aba35`).
 
 - Fase 0: terminada (commit `ade3125`).
 - Fase 2: terminada (commit `cffa99e`, en `origin/main`, CI de GitHub en verde).
@@ -14,8 +14,9 @@ Antes: Fase 5 (`b3e7115`, en `origin/main`); Fase 4 (`17ca440`, en `origin/main`
 - **Fase 1: diferida** por decisión del usuario. Se desarrolla e itera en local; el usuario se encarga más adelante del despliegue.
 - **Fase 4:** terminada (`17ca440`).
 - **Fase 5:** terminada (`b3e7115`).
-- **Fase 6:** terminada (sin commit todavía).
-- **Próxima:** Fase 7 (lo que resta: E2E con Playwright, CU-08 completo y rendimiento del dashboard) o Fase 8 (baja de cuenta y modo demo). Hay que planificarla y esperar la aprobación.
+- **Fase 6:** terminada (`074b9a2`).
+- **Fase 7:** terminada (sin commit todavía).
+- **Próxima:** Fase 8 (CU-15, baja de cuenta, y modo demo) o Fase 1 (despliegue). Hay que planificarla y esperar la aprobación.
 
 Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP está en `docs/especificacion/` y queda ignorado por git porque tiene datos personales. El texto extraído para consultarlo se puede regenerar con pypdf en un contenedor; ver la sección de notas.
 
@@ -61,6 +62,30 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 - **Verificación manual:**
   - Seed cargado y saldos de las 3 cuentas consistentes con sus movimientos.
   - En el navegador: login con el usuario sintético, totales correctos, histórico con filtros combinados, edición de un monto con el balance recalculado (+$100 reflejado en Visa y en el total).
+
+### Sesión 2 — Fase 7: E2E, diálogo de confirmación y cierre del dashboard (CU-08 · H0017, H0018, ADR-0017)
+- **Entorno E2E aislado** (`compose.e2e.yml`, `scripts/e2e.ps1` y `scripts/e2e.sh`):
+  - Build de producción + mailpit + Playwright 1.52 en el proyecto `fluxus-e2e`.
+  - Sin puertos publicados; la base es descartable (`down -v`, sin `fsync`).
+  - `.env.e2e` con secretos aleatorios, que se borra al terminar.
+  - Rate limit apagado solo ahí.
+  - Playwright comparte la red de `web` y entra por `http://localhost:8080`, así que las cookies `Secure` funcionan sin HTTPS.
+  - `compose.yml` acepta `FLUXUS_ENV_FILE`.
+- **12 pruebas E2E** (`e2e/tests`):
+  - Registro, activación, OTP y dashboard vacío (CU-08 A1); OTP incorrecto; CU-16.
+  - Cuentas y movimientos con categoría automática, edición y borrado con el diálogo.
+  - Importar CSV y deshacer.
+  - Alerta crítica: campana, correo, leída y resuelta.
+  - Simulador con comparación y recomendado.
+  - **H0018:** dashboard completo con 12 meses de historia en 0,5–0,9 s (el límite es 5 s), y aviso parcial si falla `/api/proyeccion`.
+  - Celular sin scroll horizontal.
+  - axe-core sin violaciones serias.
+- **Accesibilidad (encontrado por axe):** los colores `--texto-3`, `--ok` y `--peligro` se oscurecieron hasta llegar al contraste AA.
+- **Diálogo propio** (`components/Confirmar.tsx`, `hooks/useConfirmar.ts`): `alertdialog`, foco atrapado y Esc. Reemplaza los 3 `window.confirm` (movimientos, cuentas y reglas).
+- **Renovación entre pestañas:** `navigator.locks` (`fluxus-refresh`) en `api/client.ts`; el backend no cambia.
+- **Arranque de Postgres:** el healthcheck pasa a usar TCP (`pg_isready -h 127.0.0.1`). El servidor temporal de inicialización daba "sano" por el socket y la API podía conectarse mientras se apagaba.
+- **CI:** job `e2e` en `ci.yml` (después de backend y frontend; sube el informe si falla).
+- **Tests:** frontend 66 (6 nuevos: diálogo y renovación con dos pestañas); E2E 12, en verde dos corridas seguidas; backend 347 sin cambios.
 
 ### Sesión 2 — Fase 6: simulador what-if (CU-07 · H0014, H0015, ADR-0016)
 - **Motor (`backend/app/ml/escenarios.py`, funciones puras):**
@@ -283,12 +308,8 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
   - `test/utils.tsx`: el mock admite query string y agrega datos de sesión de ejemplo.
 
 ## Pendiente para el siguiente paso
-1. **Commit de la Fase 6 y push**, si el usuario lo aprueba.
-2. **Siguiente fase:** elegir entre:
-   - **Fase 7** (lo que resta): E2E con Playwright, diálogo propio en lugar de `window.confirm` en Movimientos, y medición de la carga del dashboard (< 5 s).
-   - **Fase 8:** CU-15, baja de cuenta y modo demo.
-
-   En los dos casos hay que planificar y esperar la aprobación.
+1. **Commit de la Fase 7 y push**, si el usuario lo aprueba. Después, revisar que el job `e2e` del CI pase en GitHub Actions (no se pudo correr localmente).
+2. **Siguiente fase:** Fase 8 (CU-15, baja de cuenta y modo demo). Hay que planificarla y esperar la aprobación.
 3. **Fase 1 (diferida):** retomar el plan presentado en la sesión 2 cuando el usuario quiera desplegar.
 
 ## Decisiones técnicas tomadas
@@ -332,18 +353,23 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 | S-3 | Tablas 11 y 12 con `moneda`, `fecha_ejecucion`, `resultado` (foto) y `categoria_id`; cuotas expandidas al guardar; `es_modificacion` para cambiar recurrentes; borrado lógico |
 | S-4 | Sin "equivalencia en ARS": cada simulación usa su propia moneda, sin tipo de cambio (opción a, decisión del usuario) |
 | S-5 | Cada simulación del formulario queda guardada como escenario EJECUTADO (H0014) para poder compararla (H0015); el detalle siempre recalcula con los datos del día |
+| E-1 | E2E contra el build de producción en un stack Compose aislado, con Playwright en contenedor y sin puertos publicados (ADR-0017) |
+| E-2 | Datos de prueba: usuario sintético por test, correos leídos de mailpit, preparación por la API del propio contexto; sin endpoints de prueba |
+| E-3 | Solo en E2E: rate limit apagado y Postgres sin `fsync` (base descartable) |
+| E-4 | Confirmaciones con diálogo propio accesible; renovación de sesión serializada entre pestañas con Web Locks |
 
 ## Errores conocidos / notas
 - **Docker Desktop está instalado por usuario** (`%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`). Una terminal vieja puede no encontrar `docker`.
 - **Texto del TP:** el PDF no tiene capa que el Read pueda mostrar sin poppler. Para consultarlo, se extrae a texto con `pypdf` en un contenedor `python:3.12-slim`, escribiendo en el scratchpad. Ese texto no se commitea.
-- **Dos pestañas haciendo refresh en el mismo instante** pueden cerrar la sesión por la detección de reúso. Se revisa en la Fase 7.
+- **Renovación entre pestañas:** resuelta con Web Locks (Fase 7). En navegadores sin esa API, dos pestañas que renuevan en el mismo instante todavía pueden cerrar la sesión.
 - **Rate limit en memoria:** con más de una instancia de la API hay que moverlo a Redis o a Postgres.
 - **Cuentas archivadas:** no aparecen en los balances (por eso se exige saldo cero) y siguen en el histórico.
 - **Histórico paginado por offset:** alcanza para un usuario. Si el volumen crece, conviene pasar a paginado por keyset.
 - **Advertencia de deprecación de Starlette** sobre `httpx` en el TestClient: no afecta a los tests.
 - **Riesgos abiertos del plan:** R1, R3 y R6, los tres relevantes al desplegar.
 - **Alertas por moneda, sin conversión:** un usuario con ARS y USD recibe alertas separadas por moneda. Para consolidarlas haría falta un tipo de cambio.
-- **Confirmación nativa al borrar:** el `window.confirm` de Movimientos no se puede responder en el navegador del panel. Para las pruebas manuales se usó el servicio directo. Conviene reemplazarlo por un diálogo propio en la Fase 7.
+- **Docker Desktop en el disco E: (mecánico):** se movió en la Fase 7 porque C: se llenó. Al moverlo, Docker arrancó vacío y se perdió la base de desarrollo (solo tenía datos sintéticos; se recrea con `scripts/seed-dev.ps1`). Docker tiene 2 GB de RAM (el valor por defecto de WSL2), por eso el E2E corre con 2 workers en local (`PW_WORKERS` lo ajusta).
+- **Carpeta temporal `E:	mp-trace`:** quedó del análisis de trazas de la Fase 7. Se puede borrar a mano; no la crea ningún script.
 - **Escenarios que envejecen:** los movimientos simulados que ya pasaron se ignoran, y la foto del listado puede quedar desactualizada hasta que se abra o se vuelva a ejecutar.
 - **Simulador:** horizonte de 6 meses (el de la proyección); las cuotas que lo pasan se guardan pero no se cuentan.
 - **El correo de alertas se envía dentro del pedido.** Con un SMTP lento suma hasta `SMTP_TIMEOUT` segundos, aunque solo para alertas ALTA o CRITICA nuevas. Si molesta, se pasa a una cola o al worker.

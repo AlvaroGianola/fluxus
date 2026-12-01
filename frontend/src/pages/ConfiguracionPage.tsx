@@ -5,6 +5,7 @@ import { auth, finanzas, mensajeDeError, type Moneda, type TipoCuenta } from '..
 import { passwordValida } from '../auth/politica.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Aviso, { type TipoAviso } from '../components/Aviso.tsx'
+import { useConfirmar } from '../hooks/useConfirmar.ts'
 import ConfigCategorizacion from '../components/ConfigCategorizacion.tsx'
 import RequisitosPassword from '../components/RequisitosPassword.tsx'
 import { Campo, Card, Drawer, Esqueleto, Vacio } from '../components/ui.tsx'
@@ -180,6 +181,7 @@ function PreferenciasAlertas() {
 
 /** Gestión de cuentas (agregada en la Fase 3). */
 function Cuentas() {
+  const confirmar = useConfirmar()
   const { datos: cuentas, error, recargar } = useCarga(() => finanzas.cuentas())
   const [msg, setMsg] = useState<Msg>(null)
   const [nueva, setNueva] = useState(false)
@@ -253,9 +255,13 @@ function Cuentas() {
                   aria-label={`Eliminar ${c.alias}`}
                   title="Eliminar o archivar"
                   onClick={() => {
-                    if (window.confirm(`¿Eliminar o archivar la cuenta "${c.alias}"?`)) {
-                      void accion(() => finanzas.eliminarCuenta(c.id))
-                    }
+                    void confirmar({
+                      titulo: 'Eliminar cuenta',
+                      mensaje: `¿Eliminar o archivar la cuenta "${c.alias}"?`,
+                      confirmar: 'Eliminar o archivar',
+                    }).then(async (ok) => {
+                      if (ok) await accion(() => finanzas.eliminarCuenta(c.id))
+                    })
                   }}
                 >
                   <Trash2 size={15} />

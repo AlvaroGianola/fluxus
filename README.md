@@ -33,13 +33,27 @@ Proyecto personal y de portfolio, autohosteado (Oracle Cloud Always Free y/o una
 
 Postgres no publica puertos: solo es accesible desde la red interna de Compose.
 
+## Pruebas E2E
+```powershell
+./scripts/e2e.ps1                       # todas las pruebas E2E (Playwright)
+./scripts/e2e.ps1 tests/auth.spec.ts    # una sola
+./scripts/e2e.ps1 -Keep                 # deja el stack levantado para inspeccionarlo
+```
+- Corren contra el **build de producción** en un stack aislado (`compose.e2e.yml`, proyecto `fluxus-e2e`), con mailpit y Playwright en contenedores.
+- No publican puertos ni tocan la base de desarrollo, y no hace falta Node en Windows.
+- Cada prueba crea su propio usuario sintético.
+- El informe queda en `e2e/playwright-report/index.html`.
+- La primera corrida baja la imagen de Playwright (unos 2 GB).
+- Detalles en [ADR-0017](docs/adr/0017-pruebas-e2e.md). En el servidor o en el CI: `scripts/e2e.sh`.
+
 ## Estructura
 ```
 backend/    API FastAPI, worker, migraciones Alembic, tests
 frontend/   React + Vite + TS (nginx en producción)
 ml/         entrenamiento y modelos
 infra/      configuración de Postgres, Caddy, cloudflared
-scripts/    dev.ps1, test.ps1 (y scripts de servidor en fases siguientes)
+e2e/        pruebas E2E con Playwright (scripts/e2e.ps1)
+scripts/    dev.ps1, test.ps1, e2e.ps1 (y scripts de servidor en fases siguientes)
 docs/       plan, ADRs y especificación del TP
 ```
 

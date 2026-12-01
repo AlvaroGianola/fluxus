@@ -1,0 +1,44 @@
+# Overlay de pruebas E2E (Fase 7, ADR-0017): el stack de PRODUCCIÓN (nginx + api +
+# worker + Postgres) aislado, más mailpit y Playwright. Lo levanta scripts/e2e.ps1
+# (o scripts/e2e.sh) con el proyecto "fluxus-e2e" y FLUXUS_ENV_FILE=.env.e2e:
+#   - no publica ningún puerto (no choca con el stack de desarrollo);
+#   - la base es un volumen propio que se borra al terminar (down -v);
+#   - Playwright comparte la red del servicio web, así el navegador entra por
+#     http://localhost:8080 (contexto seguro: las cookies Secure funcionan sin HTTPS).
+
+services:
+  db:
+    # Base descartable: sin durabilidad, para que el fsync de cada commit no frene las
+    # pruebas en paralelo (en un disco mecánico se encolaban hasta el timeout).
+    # Solo en E2E; producción y desarrollo usan la configuración por defecto.
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: "no"
+
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.52.0-noble
+    network_mode: "service:web"
+    working_dir: /e2e
+    ipc: host # recomendado por Playwright para Chromium
+    init: true
+    volumes:
+      - ./e2e:/e2e
+      - e2e_node_modules:/e2e/node_modules
+    environment:
+      BASE_URL: http://localhost:8080
+      MAILPIT_URL: http://mailpit:8025
+      CI: ${CI:-}
+      PW_ARGS: ${PW_ARGS:-}
+      PW_WORKERS: ${PW_WORKERS:-}
+    command: ["sh", "-c", "npm ci --no-audit --no-fund --loglevel=error && npx playwright test $$PW_ARGS"]
+    depends_on:
+      web:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    profiles: ["e2e"]
+
+volumes:
+  e2e_node_modules:

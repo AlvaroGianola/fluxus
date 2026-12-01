@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { categorizacion, finanzas, mensajeDeError, type FiltrosHistorico, type Movimiento } from '../api/client.ts'
 import Aviso, { type TipoAviso } from '../components/Aviso.tsx'
+import { useConfirmar } from '../hooks/useConfirmar.ts'
 import ImportarMovimientos from '../components/ImportarMovimientos.tsx'
 import MovimientoForm from '../components/MovimientoForm.tsx'
 import {
@@ -52,6 +53,7 @@ const ETIQUETAS: Record<string, string> = {
 /** Prototipo "Movimientos financieros": CU-11 (histórico), CU-01/02/03 (alta) y CU-14 (edición). */
 export default function MovimientosPage() {
   const { moneda } = useMoneda()
+  const confirmar = useConfirmar()
   const [params, setParams] = useSearchParams()
   const [filtros, setFiltros] = useState<FiltrosHistorico>({ q: params.get('q') ?? undefined })
   const [busqueda, setBusqueda] = useState(params.get('q') ?? '')
@@ -129,7 +131,8 @@ export default function MovimientosPage() {
   }
 
   async function eliminar(m: Movimiento) {
-    if (!window.confirm('¿Eliminar este movimiento? El balance se va a recalcular.')) return
+    const ok = await confirmar({ titulo: 'Eliminar movimiento', mensaje: '¿Eliminar este movimiento? El balance se va a recalcular.' })
+    if (!ok) return
     try {
       setMensajes([{ tipo: 'ok', texto: (await finanzas.eliminar(m.id)).mensaje }])
       await recargar()

@@ -18,7 +18,7 @@
 
   --texto: #0f172a;
   --texto-2: #475569;
-  --texto-3: #8a94a8;
+  --texto-3: #5e6a7e; /* contraste AA (≥ 4,5:1) sobre blanco y sobre --bg */
 
   --primario: #0b1020;
   --primario-hover: #1c2440;
@@ -27,9 +27,9 @@
   --marca: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
   --oscuro: linear-gradient(140deg, #0f172a 0%, #1e1b4b 55%, #4c1d95 100%);
 
-  --ok: #059669;
+  --ok: #047857; /* contraste AA sobre blanco */
   --ok-fondo: #dcfce7;
-  --peligro: #e11d48;
+  --peligro: #be123c; /* contraste AA también sobre fondos grises */
   --peligro-fondo: #ffe4e6;
   --alerta: #b45309;
   --alerta-fondo: #fef3c7;
@@ -187,6 +187,15 @@ td.derecha, th.derecha { text-align: right; }
 .drawer-cabecera p { color: var(--texto-2); font-size: 0.85rem; margin-top: 0.15rem; }
 .drawer-cuerpo { padding: 1.5rem; overflow-y: auto; flex: 1; }
 .drawer.ancho { width: min(920px, 100%); }
+/* Diálogo de confirmación (components/Confirmar.tsx) */
+.btn-peligro-lleno { background: var(--peligro); color: #fff; }
+.btn-peligro-lleno:hover { filter: brightness(0.92); }
+.confirmar-fondo { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(2px); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.confirmar { width: min(420px, 100%); background: var(--superficie); border-radius: 20px; box-shadow: var(--sombra-fuerte); padding: 1.5rem; display: grid; grid-template-columns: auto 1fr; gap: 0.9rem 1rem; animation: aparecer 0.15s ease-out; }
+@keyframes aparecer { from { transform: scale(0.96); opacity: 0; } }
+.confirmar-texto h2 { font-size: 1.05rem; }
+.confirmar-texto p { color: var(--texto-2); font-size: 0.9rem; margin-top: 0.3rem; }
+.confirmar-acciones { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 0.6rem; flex-wrap: wrap; }
 .zona-archivo { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 1.75rem 1rem; border: 2px dashed var(--borde-fuerte); border-radius: 18px; background: var(--superficie-2); text-align: center; cursor: pointer; color: var(--texto-2); }
 .zona-archivo:hover, .zona-archivo.activa { border-color: #a5b4fc; background: #f5f6ff; }
 .zona-archivo input { display: none; }

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext.tsx'
 import RutaProtegida from './auth/RutaProtegida.tsx'
+import { ConfirmarProvider } from './components/Confirmar.tsx'
 import AppLayout from './layout/AppLayout.tsx'
 import { MonedaProvider } from './layout/MonedaContext.tsx'
 import ActivarPage from './pages/ActivarPage.tsx'
@@ -21,7 +22,9 @@ export function AppRoutes() {
         element={
           <RutaProtegida>
             <MonedaProvider>
-              <AppLayout />
+              <ConfirmarProvider>
+                <AppLayout />
+              </ConfirmarProvider>
             </MonedaProvider>
           </RutaProtegida>
         }
