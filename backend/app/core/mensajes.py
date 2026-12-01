@@ -218,3 +218,30 @@ ALERTA_NO_ENCONTRADA = "La alerta no existe o no está disponible."
 NOTIFICACION_NO_ENCONTRADA = "La notificación no existe o no está disponible."
 ALERTAS_LEIDAS = "Se marcaron {} alertas como leídas."
 NOTIFICACIONES_LEIDAS = "Se marcaron {} notificaciones como leídas."
+
+# --- CU-07 simulador what-if (Fase 6) ---
+SIMULACION_DATOS_INVALIDOS = (  # CU-07 A1
+    "Los datos ingresados no son válidos. Verifique el monto y la fecha estimada."
+)
+SIMULACION_ERROR = (  # CU-07 A2
+    "No fue posible procesar la simulación en este momento. Por favor intente nuevamente."
+)
+SIMULACION_SIN_CUENTAS = (
+    "Para simular en {} necesitás al menos una cuenta activa en esa moneda "
+    "(que no sea una tarjeta de crédito)."
+)
+SIMULACION_PARCIAL = (  # CU-07: sin historial suficiente, se basa en el saldo actual
+    "Hay poco historial: la simulación se basa sobre todo en tu saldo actual, "
+    "así que es aproximada."
+)
+SIMULACION_AVISO = "La simulación no registra movimientos reales ni modifica tus saldos."
+ESCENARIO_NO_ENCONTRADO = "El escenario no existe o no está disponible."
+ESCENARIO_RECURRENTE_INEXISTENTE = (
+    "El compromiso recurrente elegido no se detecta en tu historial. Elegí otro."
+)
+ESCENARIO_ELIMINADO = "El escenario fue eliminado."
+COMPARACION_MONEDAS = "Solo se pueden comparar escenarios de la misma moneda."
+COMPARACION_VACIA = "Todavía no tenés escenarios para comparar. Simulá un gasto para empezar."
+COMPARACION_RECOMENDADO = (  # H0015
+    "Te recomendamos «{}»: es el escenario con mayor saldo mínimo proyectado ($ {})."
+)

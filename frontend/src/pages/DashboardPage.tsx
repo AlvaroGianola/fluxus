@@ -245,14 +245,9 @@ export default function DashboardPage() {
                 Ver centro de alertas
                 {al.no_leidas ? ` (${al.no_leidas} sin leer)` : ''}
               </Link>
-              <button
-                type="button"
-                className="btn btn-bloque btn-oscuro-suave"
-                disabled
-                title="Disponible en la próxima versión (CU-07)"
-              >
-                <Wand2 size={16} /> Simular gasto futuro <span className="badge">Pronto</span>
-              </button>
+              <Link to="/simulador" className="btn btn-bloque btn-oscuro-suave">
+                <Wand2 size={16} /> Simular gasto futuro
+              </Link>
             </div>
           )}
         </Card>

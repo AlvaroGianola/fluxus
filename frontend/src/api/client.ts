@@ -536,6 +536,134 @@ export const prospectiva = {
   leerTodasNotificaciones: () => apiAuth<{ mensaje: string }>('/notificaciones/leer-todas', { method: 'POST' }),
 }
 
+// ---- Simulador what-if (CU-07 · H0014, H0015)
+export type TipoSimulado = 'EGRESO' | 'INGRESO'
+
+export interface Metricas {
+  saldo_minimo: string
+  fecha_minimo: string
+  saldo_final: string
+  fecha_quiebre: string | null
+  riesgo: NivelRiesgo
+}
+
+export interface ResultadoSimulacion {
+  moneda: Moneda
+  saldo_actual: string
+  mes_referencia: string
+  saldo_base_referencia: string
+  saldo_proyectado: string
+  variacion: string
+  variacion_pct: string | null
+  total: string
+  riesgo: NivelRiesgo
+  mensaje_riesgo: string
+  escenario: Metricas
+  base: Metricas
+  meses: { mes: string; saldo_base: string; saldo_escenario: string; diferencia: string; movimientos: string }[]
+  serie: { fecha: string; base: string; escenario: string; inferior: string; superior: string }[]
+  considerados: number
+  fuera_de_horizonte: number
+  horizonte_hasta: string
+  parcial: boolean
+  mensaje: string | null
+  avisos: string[]
+  aviso: string
+}
+
+export interface MovimientoSimulado {
+  id: string
+  fecha: string
+  descripcion: string | null
+  monto: string
+  tipo: TipoSimulado
+  es_modificacion: boolean
+  categoria_id: string | null
+}
+
+export type EstadoEscenario = 'BORRADOR' | 'EJECUTADO' | 'ARCHIVADO' | 'ELIMINADO'
+
+export interface Escenario {
+  id: string
+  nombre: string
+  descripcion: string | null
+  moneda: Moneda
+  estado: EstadoEscenario
+  fecha_creacion: string
+  fecha_ejecucion: string | null
+  resultado: {
+    saldo_proyectado: string
+    variacion: string
+    variacion_pct: string | null
+    saldo_minimo: string
+    fecha_minimo: string
+    fecha_quiebre: string | null
+    riesgo: NivelRiesgo
+    total: string
+    mes_referencia: string
+  } | null
+  movimientos: MovimientoSimulado[]
+}
+
+export interface NuevaSimulacion {
+  nombre?: string
+  monto: string
+  moneda: Moneda
+  fecha: string
+  tipo: TipoSimulado
+  categoria_id?: string
+  cuotas: number
+}
+
+export interface NuevoEscenario {
+  nombre: string
+  descripcion?: string
+  moneda: Moneda
+  movimientos: { fecha: string; monto: string; tipo: TipoSimulado; descripcion?: string; cuotas?: number }[]
+  modificaciones: { recurrente: string; nuevo_monto: string }[]
+}
+
+export interface Comparacion {
+  moneda: Moneda
+  base: Metricas
+  base_meses: { mes: string; saldo: string }[]
+  escenarios: {
+    id: string
+    nombre: string
+    estado: EstadoEscenario
+    metricas: Metricas
+    diferencia_minimo: string
+    diferencia_final: string
+    total: string
+    meses: { mes: string; saldo: string }[]
+    recomendado: boolean
+  }[]
+  recomendado_id: string | null
+  mensaje: string
+  aviso: string
+}
+
+export const simulador = {
+  simular: (datos: NuevaSimulacion) =>
+    apiAuth<{ escenario: Escenario; resultado: ResultadoSimulacion }>('/simulaciones', {
+      method: 'POST',
+      body: datos,
+    }),
+  escenarios: (estado?: 'BORRADOR' | 'EJECUTADO' | 'ARCHIVADO' | 'TODOS') =>
+    apiAuth<{ items: Escenario[] }>(`/escenarios${query({ estado })}`),
+  crear: (datos: NuevoEscenario) => apiAuth<Escenario>('/escenarios', { method: 'POST', body: datos }),
+  detalle: (id: string) => apiAuth<Escenario & { calculo: ResultadoSimulacion }>(`/escenarios/${id}`),
+  ejecutar: (id: string) =>
+    apiAuth<Escenario & { calculo: ResultadoSimulacion }>(`/escenarios/${id}/ejecutar`, { method: 'POST' }),
+  archivar: (id: string) => apiAuth<Escenario>(`/escenarios/${id}/archivar`, { method: 'POST' }),
+  eliminar: (id: string) => apiAuth<{ mensaje: string }>(`/escenarios/${id}`, { method: 'DELETE' }),
+  comparar: (moneda: Moneda, ids: string[] = []) => {
+    const p = new URLSearchParams({ moneda })
+    for (const id of ids) p.append('ids', id)
+    return apiAuth<Comparacion>(`/escenarios/comparacion?${p.toString()}`)
+  },
+}
+
 /** Descarga autenticada (CSV): baja el archivo con el token y lo entrega al navegador. */
 async function descargar(path: string): Promise<void> {
   const pedir = () =>

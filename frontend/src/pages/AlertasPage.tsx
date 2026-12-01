@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Bell, CheckCheck, Gauge, Wand2 } from 'lucide-react'
 import {
   EVENTO_DATOS,
@@ -193,14 +194,9 @@ function TarjetaAlerta({ a, onLeer }: { a: Alerta; onLeer: () => void }) {
         </p>
         {a.estado !== 'RESUELTA' && (
           <div className="fila" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-secundario btn-chico"
-              disabled
-              title="Disponible en la próxima versión (CU-07)"
-            >
-              <Wand2 size={14} /> Ver simulador <span className="badge">Pronto</span>
-            </button>
+            <Link to="/simulador" className="btn btn-secundario btn-chico">
+              <Wand2 size={14} /> Ver simulador
+            </Link>
             {a.estado === 'ACTIVA' && (
               <button type="button" className="btn btn-fantasma btn-chico" onClick={onLeer}>
                 Marcar leída

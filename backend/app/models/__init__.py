@@ -2,6 +2,12 @@
 
 from app.models.auditoria import Auditoria
 from app.models.auth import CodigoOtp, SesionRefresh, TokenVerificacion
+from app.models.escenario import (
+    EscenarioMovimiento,
+    EscenarioSimulacion,
+    EstadoEscenario,
+    TipoMovimientoSimulado,
+)
 from app.models.finanzas import (
     MONEDAS,
     Categoria,
@@ -36,7 +42,10 @@ __all__ = [
     "CategorizacionAutomatica",
     "CodigoOtp",
     "Cuenta",
+    "EscenarioMovimiento",
+    "EscenarioSimulacion",
     "EstadoAlerta",
+    "EstadoEscenario",
     "EstadoMovimiento",
     "EstadoUsuario",
     "ModeloPredictivo",
@@ -53,6 +62,7 @@ __all__ = [
     "TipoAlerta",
     "TipoCuenta",
     "TipoModelo",
+    "TipoMovimientoSimulado",
     "TipoMovimiento",
     "TokenVerificacion",
     "Usuario",

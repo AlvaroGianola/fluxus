@@ -178,3 +178,60 @@ export function Area({
     </svg>
   )
 }
+
+export interface PuntoComparado {
+  fecha: string // YYYY-MM-DD
+  base: number
+  escenario: number
+}
+
+const MES_CORTO = new Intl.DateTimeFormat('es-AR', { month: 'short', timeZone: 'UTC' })
+
+/** Simulador (CU-07): proyección base (punteada) contra el escenario simulado. */
+export function Comparativo({ puntos, moneda }: { puntos: PuntoComparado[]; moneda: string }) {
+  const W = 560
+  const H = 260
+  const m = { izq: 54, der: 12, arr: 12, aba: 26 }
+  if (puntos.length < 2) return null
+  const valores = puntos.flatMap((p) => [p.base, p.escenario])
+  let min = Math.min(0, ...valores)
+  let max = Math.max(0, ...valores)
+  if (min === max) max = min + 1
+  const pad = (max - min) * 0.08
+  min = min < 0 ? min - pad : min
+  max += pad
+  const n = puntos.length
+  const x = (i: number) => m.izq + (i * (W - m.izq - m.der)) / (n - 1)
+  const y = (v: number) => m.arr + ((max - v) * (H - m.arr - m.aba)) / (max - min)
+  const trazo = (f: (p: PuntoComparado) => number) =>
+    puntos.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(f(p)).toFixed(1)}`).join(' ')
+  const ticks = [0, 1, 2, 3].map((k) => min + ((max - min) * k) / 3)
+  const meses = puntos.map((p, i) => ({ p, i })).filter(({ p }) => p.fecha.endsWith('-01'))
+  const negativo = valores.some((v) => v < 0)
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Proyección base y escenario simulado">
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={m.izq} x2={W - m.der} y1={y(t)} y2={y(t)} stroke="#eef0f6" />
+          <text x={m.izq - 8} y={y(t) + 4} textAnchor="end" fontSize="10.5" fill="#8a94a8">
+            {formatearCompacto(t, moneda)}
+          </text>
+        </g>
+      ))}
+      {negativo && <line x1={m.izq} x2={W - m.der} y1={y(0)} y2={y(0)} stroke="#fda4af" strokeDasharray="4 4" />}
+      <path d={trazo((p) => p.base)} fill="none" stroke="#94a3b8" strokeWidth="2" strokeDasharray="5 5" />
+      <path
+        d={trazo((p) => p.escenario)}
+        fill="none"
+        stroke="#7c3aed"
+        strokeWidth="2.4"
+        data-testid="linea-escenario"
+      />
+      {meses.map(({ p, i }) => (
+        <text key={p.fecha} x={x(i)} y={H - 8} textAnchor="middle" fontSize="10.5" fill="#8a94a8">
+          {MES_CORTO.format(new Date(`${p.fecha}T00:00:00Z`))}
+        </text>
+      ))}
+    </svg>
+  )
+}

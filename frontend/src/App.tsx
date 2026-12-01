@@ -12,6 +12,7 @@ import LoginPage from './pages/LoginPage.tsx'
 import MovimientosPage from './pages/MovimientosPage.tsx'
 import { RecuperarPage, RestablecerPage } from './pages/RecuperarPage.tsx'
 import RegistroPage from './pages/RegistroPage.tsx'
+import SimuladorPage from './pages/SimuladorPage.tsx'
 
 export function AppRoutes() {
   return (
@@ -29,6 +30,7 @@ export function AppRoutes() {
         <Route path="movimientos" element={<MovimientosPage />} />
         <Route path="configuracion" element={<ConfiguracionPage />} />
         <Route path="alertas" element={<AlertasPage />} />
+        <Route path="simulador" element={<SimuladorPage />} />
       </Route>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/registro" element={<RegistroPage />} />

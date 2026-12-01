@@ -171,6 +171,7 @@ export const CON_SESION = {
     body: { moneda: 'ARS', meses_evaluados: 0, mae: null, mape: null, wape: null, umbral_mape: '0', detalle: [], mensaje: 'Todavía no hay meses cerrados suficientes.' } as unknown,
   },
   'GET /alertas': { status: 200, body: SIN_ALERTAS as unknown },
+  'GET /escenarios': { status: 200, body: { items: [] } as unknown },
   'GET /notificaciones': { status: 200, body: { items: [], no_leidas: 0 } as unknown },
   'GET /categorizacion/metricas': { status: 200, body: METRICAS },
   'GET /reglas': { status: 200, body: [] as unknown },

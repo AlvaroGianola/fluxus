@@ -1,11 +1,11 @@
 # ESTADO_PROYECTO.md — Fluxus
 
-_Última actualización: 01/12/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19, Fase 4 y Fase 5)_
+_Última actualización: 01/12/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19, Fases 4, 5 y 6)_
 
 ## Estado general
-**Último trabajo:** Fase 5, proyección del saldo y alertas de quiebre de caja (CU-09, CU-06 · H0009–H0013, ADR-0015), con los tests en verde. **Todavía no tiene commit:** se espera el OK del usuario.
+**Último trabajo:** Fase 6, simulador what-if y recomendación de escenarios (CU-07 · H0014, H0015, ADR-0016), con los tests en verde (backend 347, frontend 60). **Todavía no tiene commit:** se espera el OK del usuario.
 
-Antes: Fase 4 (`17ca440`, en `origin/main`, CI en verde); CU-19, importación desde CSV o Excel (`60c7d96`); rediseño de la UI y CU-16, CU-17 y CU-18 (`92aba35`).
+Antes: Fase 5 (`b3e7115`, en `origin/main`); Fase 4 (`17ca440`, en `origin/main`, CI en verde); CU-19, importación desde CSV o Excel (`60c7d96`); rediseño de la UI y CU-16, CU-17 y CU-18 (`92aba35`).
 
 - Fase 0: terminada (commit `ade3125`).
 - Fase 2: terminada (commit `cffa99e`, en `origin/main`, CI de GitHub en verde).
@@ -13,8 +13,9 @@ Antes: Fase 4 (`17ca440`, en `origin/main`, CI en verde); CU-19, importación de
 - **Parte visual de la Fase 7: adelantada** (ADR-0012). La Fase 7 queda reducida a las tarjetas prospectivas, el centro de alertas, el simulador y las pruebas E2E.
 - **Fase 1: diferida** por decisión del usuario. Se desarrolla e itera en local; el usuario se encarga más adelante del despliegue.
 - **Fase 4:** terminada (`17ca440`).
-- **Fase 5:** terminada (sin commit todavía).
-- **Próxima:** Fase 6 (simulador what-if: CU-07 · H0014, H0015). Hay que planificarla y esperar la aprobación.
+- **Fase 5:** terminada (`b3e7115`).
+- **Fase 6:** terminada (sin commit todavía).
+- **Próxima:** Fase 7 (lo que resta: E2E con Playwright, CU-08 completo y rendimiento del dashboard) o Fase 8 (baja de cuenta y modo demo). Hay que planificarla y esperar la aprobación.
 
 Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP está en `docs/especificacion/` y queda ignorado por git porque tiene datos personales. El texto extraído para consultarlo se puede regenerar con pypdf en un contenedor; ver la sección de notas.
 
@@ -60,6 +61,39 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 - **Verificación manual:**
   - Seed cargado y saldos de las 3 cuentas consistentes con sus movimientos.
   - En el navegador: login con el usuario sintético, totales correctos, histórico con filtros combinados, edición de un monto con el balance recalculado (+$100 reflejado en Visa y en el total).
+
+### Sesión 2 — Fase 6: simulador what-if (CU-07 · H0014, H0015, ADR-0016)
+- **Motor (`backend/app/ml/escenarios.py`, funciones puras):**
+  - Aplica los movimientos simulados sobre la serie diaria de la proyección base, sin mezclarlos con el historial.
+  - Calcula los cierres mensuales, el saldo mínimo con su fecha, la fecha de quiebre, el riesgo y el mensaje, y la variación contra la base.
+  - `recomendar()` elige el mayor saldo mínimo; si empatan, el mayor saldo final (H0015).
+- **Datos:** migración `0007` con `escenario_simulacion` (Tabla 11, con `moneda`, `fecha_ejecucion` y la foto del `resultado`) y `escenario_movimiento` (Tabla 12, con `categoria_id`).
+  - Las cuotas se expanden mes a mes.
+  - `es_modificacion` cambia un compromiso recurrente detectado.
+- **Servicio y API (`app/services/escenarios.py`, `app/api/escenarios.py`):**
+  - `POST /api/simulaciones` (CU-07), CRUD `/api/escenarios`, `ejecutar`, `archivar`, borrado lógico y `GET /api/escenarios/comparacion`.
+  - A1 y A2 con los textos del TP; chequeo de propiedad; auditoría sin montos.
+  - **No toca** `movimiento`, `saldo_cuenta`, `alerta` ni `notificacion` (H0014, con tests).
+- **Moneda:** sin la "equivalencia en ARS" del prototipo (opción a, elegida por el usuario). Cada gasto impacta la proyección de su propia moneda.
+- **UI (`frontend/src/pages/SimuladorPage.tsx`):**
+  - Formulario del prototipo con cuotas, gasto o ingreso, y categoría.
+  - Tarjetas de saldo actual, saldo proyectado, variación y evaluación de riesgo.
+  - Gráfico `Comparativo` (base contra escenario) y tabla de impacto mensual.
+  - "Cambiar un compromiso recurrente".
+  - "Escenarios guardados", con comparación, insignia **Recomendado**, archivar y eliminar (con confirmación en el mismo botón).
+  - Se habilitan "Simulador" en el menú, "Simular gasto futuro" en el dashboard y "Ver simulador" en las alertas.
+- **Tests:**
+  - Backend: 37 nuevos (motor, A1, A2, cuotas, H0014, H0015, propiedad y rendimiento < 3 s).
+  - Frontend: 8 nuevos (`SimuladorPage.test.tsx`).
+  - Ruff, typecheck, lint y build limpios.
+- **Verificado en el navegador con el stack real:**
+  - Gasto de 1,5 M: riesgo bajo.
+  - Gasto de 4,5 M: riesgo alto, con fecha de quiebre.
+  - Aumento del alquiler: escenario con 7 movimientos de modificación.
+  - Comparación con "Notebook" recomendado.
+  - Borrado con confirmación.
+  - En celular, sin scroll horizontal.
+  - En la base no se creó ningún movimiento real y la auditoría quedó sin montos.
 
 ### Sesión 2 — Fase 5: proyección y alertas (CU-09, CU-06 · H0009–H0013, ADR-0015)
 - **Modelo (`backend/app/ml/proyeccion.py`, funciones puras):**
@@ -249,10 +283,12 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
   - `test/utils.tsx`: el mock admite query string y agrega datos de sesión de ejemplo.
 
 ## Pendiente para el siguiente paso
-1. **Commit de la Fase 5 y push**, si el usuario lo aprueba.
-2. **Fase 6 (CU-07 simulador what-if · H0014, H0015):** leer CU-07 y las Tablas 11 y 12 (EscenarioSimulacion y EscenarioMovimiento). Hay que planificar y esperar la aprobación.
-   - **Punto de integración:** `app/ml/proyeccion.proyectar()` acepta cualquier lista de flujos. El escenario puede sumar sus movimientos simulados a los flujos reales sin tocar la base, y comparar el saldo mínimo de la serie diaria.
-   - **UI:** activar "Simulador" en el menú y los botones "Simular gasto futuro" del dashboard y "Ver simulador" de las alertas, hoy marcados "Pronto".
+1. **Commit de la Fase 6 y push**, si el usuario lo aprueba.
+2. **Siguiente fase:** elegir entre:
+   - **Fase 7** (lo que resta): E2E con Playwright, diálogo propio en lugar de `window.confirm` en Movimientos, y medición de la carga del dashboard (< 5 s).
+   - **Fase 8:** CU-15, baja de cuenta y modo demo.
+
+   En los dos casos hay que planificar y esperar la aprobación.
 3. **Fase 1 (diferida):** retomar el plan presentado en la sesión 2 cuando el usuario quiera desplegar.
 
 ## Decisiones técnicas tomadas
@@ -274,7 +310,7 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 | F3-10 | Montos en JSON como texto; entrada estricta (texto o número, nunca booleano); coma o punto decimal |
 | U-1 | La parte visual de la Fase 7 se adelanta: diseño tomado de los prototipos (ADR-0012) |
 | U-2 | CU-16, CU-17 y CU-18 agregados, más el reenvío del código en CU-13 |
-| U-3 | No se muestran datos inventados: Simulador y Alertas aparecen como "Pronto"; las tarjetas de riesgo y proyección llegan con las Fases 5 y 6 |
+| U-3 | No se muestran datos inventados: lo que no estaba hecho aparecía como "Pronto". Desde la Fase 6 ya no queda ninguno |
 | U-4 | Solo tema claro; gráficos en SVG propio; Inter servida desde la app; íconos lucide |
 | U-5 | CSV con `;`, coma decimal y BOM, con protección contra inyección de fórmulas |
 | U-6 | Restablecer la contraseña activa una cuenta pendiente; cambiarla cierra las otras sesiones |
@@ -291,6 +327,11 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 | P-4 | Tabla 9 absorbida por la 10; Tabla 13 con `clave`, `datos` y `fecha_resolucion`; estados ACTIVA, LEIDA y RESUELTA |
 | P-5 | Reglas CRITICA, ALTA, MEDIA y BAJA según el CU-06 más GASTO_ALTO y SUSCRIPCION; deduplicación por clave y resolución automática; riesgo ALTO, MEDIO o BAJO |
 | P-6 | Evaluación en tiempo real después de cada cambio (nunca bloquea) + job nocturno; correo solo para ALTA y CRITICA, enviado después del commit, con preferencia del usuario |
+| S-1 | Simulador: los movimientos simulados se aplican sobre la serie de la proyección base, sin reentrenar ni mezclarse con el historial (ADR-0016) |
+| S-2 | Riesgo del escenario: ALTO si llega a ≤ 0 en el horizonte, MEDIO si baja del colchón (¼ del gasto mensual) o el neto queda negativo, BAJO en otro caso; la recomendación es el mayor saldo mínimo, con desempate por saldo final |
+| S-3 | Tablas 11 y 12 con `moneda`, `fecha_ejecucion`, `resultado` (foto) y `categoria_id`; cuotas expandidas al guardar; `es_modificacion` para cambiar recurrentes; borrado lógico |
+| S-4 | Sin "equivalencia en ARS": cada simulación usa su propia moneda, sin tipo de cambio (opción a, decisión del usuario) |
+| S-5 | Cada simulación del formulario queda guardada como escenario EJECUTADO (H0014) para poder compararla (H0015); el detalle siempre recalcula con los datos del día |
 
 ## Errores conocidos / notas
 - **Docker Desktop está instalado por usuario** (`%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`). Una terminal vieja puede no encontrar `docker`.
@@ -303,4 +344,6 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 - **Riesgos abiertos del plan:** R1, R3 y R6, los tres relevantes al desplegar.
 - **Alertas por moneda, sin conversión:** un usuario con ARS y USD recibe alertas separadas por moneda. Para consolidarlas haría falta un tipo de cambio.
 - **Confirmación nativa al borrar:** el `window.confirm` de Movimientos no se puede responder en el navegador del panel. Para las pruebas manuales se usó el servicio directo. Conviene reemplazarlo por un diálogo propio en la Fase 7.
+- **Escenarios que envejecen:** los movimientos simulados que ya pasaron se ignoran, y la foto del listado puede quedar desactualizada hasta que se abra o se vuelva a ejecutar.
+- **Simulador:** horizonte de 6 meses (el de la proyección); las cuotas que lo pasan se guardan pero no se cuentan.
 - **El correo de alertas se envía dentro del pedido.** Con un SMTP lento suma hasta `SMTP_TIMEOUT` segundos, aunque solo para alertas ALTA o CRITICA nuevas. Si molesta, se pasa a una cola o al worker.

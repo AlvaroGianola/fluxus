@@ -76,10 +76,9 @@ function Sidebar({ abierta }: { abierta: boolean }) {
         <NavLink to="/movimientos">
           <Shuffle size={18} /> Movimientos
         </NavLink>
-        {/* Simulador (CU-07): llega en la Fase 6. */}
-        <span className="nav-deshabilitado" aria-disabled="true" title="Disponible en una próxima versión">
-          <Wand2 size={18} /> Simulador <span className="badge">Pronto</span>
-        </span>
+        <NavLink to="/simulador">
+          <Wand2 size={18} /> Simulador
+        </NavLink>
         <NavLink to="/alertas">
           <Bell size={18} /> Alertas {sinLeer > 0 && <span className="badge peligro">{sinLeer}</span>}
         </NavLink>

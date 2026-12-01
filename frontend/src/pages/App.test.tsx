@@ -46,13 +46,13 @@ describe('Recuperar contraseña (CU-16)', () => {
 })
 
 describe('Estructura de la app (prototipo)', () => {
-  it('barra lateral con Alertas habilitado y Simulador marcado como próximo', async () => {
+  it('barra lateral con Simulador y Alertas habilitados', async () => {
     mockApi(CON_SESION)
     renderApp('/')
     const nav = await screen.findByRole('complementary', { name: 'Navegación principal' })
     expect(within(nav).getByRole('link', { name: /Dashboard/ })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: /Movimientos/ })).toBeInTheDocument()
-    expect(within(nav).getByText('Simulador').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true')
+    expect(within(nav).getByRole('link', { name: /Simulador/ })).toHaveAttribute('href', '/simulador')
     expect(within(nav).getByRole('link', { name: /Alertas/ })).toHaveAttribute('href', '/alertas')
   })
 

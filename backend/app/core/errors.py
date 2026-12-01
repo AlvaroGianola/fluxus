@@ -47,6 +47,8 @@ def _mensaje_validacion(metodo: str, path: str) -> str:
         return mensajes.MOVIMIENTO_DATOS_INVALIDOS  # CU-01 alternativo
     if "/movimientos/" in path and metodo == "PATCH":
         return mensajes.MODIFICAR_DATOS_INVALIDOS  # CU-14 A1
+    if ("/simulaciones" in path or "/escenarios" in path) and metodo in ("POST", "PATCH"):
+        return mensajes.SIMULACION_DATOS_INVALIDOS  # CU-07 A1
     if "/cuentas" in path and metodo in ("POST", "PATCH"):
         return mensajes.CUENTA_DATOS_INVALIDOS
     return mensajes.DATOS_INVALIDOS

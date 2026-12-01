@@ -7,6 +7,7 @@ from app.api import (
     auth,
     categorizacion,
     cuentas,
+    escenarios,
     health,
     importacion,
     me,
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(movimientos.router, prefix="/api")
     app.include_router(categorizacion.router, prefix="/api")
     app.include_router(proyeccion.router, prefix="/api")
+    app.include_router(escenarios.router, prefix="/api")
     return app
 
 
