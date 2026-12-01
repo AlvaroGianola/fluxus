@@ -106,7 +106,9 @@ def test_previsualizar_csv_con_signo(api):
     assert (v["total"], v["validas"], v["con_error"], v["duplicadas"]) == (3, 3, 0, 0)
     f = v["filas"]
     assert [x["numero"] for x in f] == [2, 3, 4]
-    assert (f[0]["tipo"], f[0]["monto"], f[0]["categoria_nombre"]) == ("GASTO", "1234.56", "Otros")
+    # Sin columna de categoría: CU-05 la asigna automáticamente.
+    assert (f[0]["tipo"], f[0]["monto"]) == ("GASTO", "1234.56")
+    assert (f[0]["categoria_nombre"], f[0]["categoria_metodo"]) == ("Alimentación", "MODELO")
     assert (f[1]["tipo"], f[1]["monto"], f[1]["categoria_nombre"]) == ("INGRESO", "100000.00", None)
     assert f[0]["moneda"] == "ARS" and f[0]["cuenta_alias"] == "Caja"
     # La vista previa no guarda nada.
@@ -177,13 +179,24 @@ def test_errores_por_fila(api):
     assert "Inexistente" in errores["Cuenta rara"]
 
 
-def test_categoria_desconocida_queda_en_otros_con_aviso(api):
+def test_categoria_desconocida_se_categoriza_automaticamente_con_aviso(api):
     c = api.cuenta()
-    csv = "Fecha;Monto;Categoría\n05/11/2026;-10;Mascotas\n"
+    csv = "Fecha;Monto;Categoría;Descripción\n05/11/2026;-10;Mascotas;zzz\n"
     f = _subir(api, csv, cuenta_id=c["id"]).json()["filas"][0]
     assert f["estado"] == "VALIDA"
-    assert f["categoria_nombre"] == "Otros"
+    assert f["categoria_nombre"] == "Otros"  # "zzz" no permite identificarla (CU-05 A1)
+    assert f["categoria_metodo"] == "OTROS"
     assert "Mascotas" in f["avisos"][0]
+
+
+def test_categoria_del_archivo_se_respeta_como_manual(api):
+    c = api.cuenta()
+    csv = "Fecha;Monto;Categoría;Descripción\n05/11/2026;-10;Salud;Uber al centro\n"
+    f = _subir(api, csv, cuenta_id=c["id"]).json()["filas"][0]
+    assert (f["categoria_nombre"], f["categoria_metodo"]) == ("Salud", "MANUAL")
+    _subir(api, csv, cuenta_id=c["id"], filas=[2])
+    m = api.get("/movimientos").json()["items"][0]
+    assert (m["categoria_nombre"], m["categoria_origen"]) == ("Salud", "MANUAL")
 
 
 def test_descripcion_larga_se_recorta(api):

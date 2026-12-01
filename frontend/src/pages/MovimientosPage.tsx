@@ -4,7 +4,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Download,
-  FileText,
+  Sparkles,
   Filter,
   Pencil,
   Plus,
@@ -14,13 +14,14 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { finanzas, mensajeDeError, type FiltrosHistorico, type Movimiento } from '../api/client.ts'
+import { categorizacion, finanzas, mensajeDeError, type FiltrosHistorico, type Movimiento } from '../api/client.ts'
 import Aviso, { type TipoAviso } from '../components/Aviso.tsx'
 import ImportarMovimientos from '../components/ImportarMovimientos.tsx'
 import MovimientoForm from '../components/MovimientoForm.tsx'
 import {
   Card,
   ChipCategoria,
+  ChipOrigen,
   Drawer,
   Esqueleto,
   Kpi,
@@ -70,10 +71,17 @@ export default function MovimientosPage() {
     const [cuentas, categorias] = await Promise.all([finanzas.cuentas(), finanzas.categorias()])
     return { cuentas, categorias }
   })
-  const { datos, error, cargando, recargar } = useCarga(
+  const metricas = useCarga(() => categorizacion.metricas())
+  const { datos, error, cargando, recargar: recargarLista } = useCarga(
     () => finanzas.historico({ ...filtros, limite: POR_PAGINA, desplazamiento: pagina * POR_PAGINA }),
     [filtros, pagina],
   )
+
+  const recargar = async () => {
+    await Promise.all([recargarLista(), metricas.recargar()])
+  }
+  const uso = metricas.datos?.uso
+  const pctAuto = uso && uso.gastos ? Math.round((uso.automaticos / uso.gastos) * 100) : 0
 
   const monedaKpi = (filtros.moneda as typeof moneda | undefined) ?? moneda
   const totales = datos?.totales.find((t) => t.moneda === monedaKpi)
@@ -169,7 +177,14 @@ export default function MovimientosPage() {
         <Kpi label="Ingresos" valor={formatearMonto(totales?.ingresos ?? '0', monedaKpi)} icono={<ArrowUpRight size={18} />} color="verde" badge={`Filtro actual · ${monedaKpi}`} cargando={!datos} />
         <Kpi label="Gastos" valor={formatearMonto(totales?.gastos ?? '0', monedaKpi)} icono={<ArrowDownLeft size={18} />} color="rosa" badge={`Filtro actual · ${monedaKpi}`} cargando={!datos} />
         <Kpi label="Resultado neto" valor={formatearMonto(totales?.neto ?? '0', monedaKpi)} icono={<Scale size={18} />} color="pizarra" badge={Number(totales?.neto ?? 0) >= 0 ? 'Superávit' : 'Déficit'} badgeTono={Number(totales?.neto ?? 0) >= 0 ? 'ok' : 'peligro'} cargando={!datos} />
-        <Kpi label="Movimientos" valor={String(datos?.total ?? 0)} icono={<FileText size={18} />} color="ambar" badge="Todas las monedas" cargando={!datos} />
+        <Kpi
+          label="Categorías automáticas"
+          valor={`${pctAuto}%`}
+          icono={<Sparkles size={18} />}
+          color="ambar"
+          badge={uso ? `${uso.automaticos} de ${uso.gastos} gastos` : 'NLP'}
+          cargando={!metricas.datos && !metricas.error}
+        />
       </div>
 
       <Card eyebrow="Filtros avanzados" titulo="Buscador y segmentación" etiqueta="Filtros">
@@ -270,6 +285,7 @@ export default function MovimientosPage() {
                     <th>Descripción</th>
                     <th>Categoría</th>
                     <th className="ocultar-movil">Tipo</th>
+                    <th className="ocultar-movil">Categorización</th>
                     <th className="derecha">Monto</th>
                     <th className="ocultar-movil">Moneda</th>
                     <th className="ocultar-movil">Cuenta</th>
@@ -296,6 +312,9 @@ export default function MovimientosPage() {
                       </td>
                       <td className="ocultar-movil">
                         <TipoMovimiento tipo={m.tipo} />
+                      </td>
+                      <td className="ocultar-movil">
+                        <ChipOrigen origen={m.categoria_origen} confianza={m.categoria_confianza} />
                       </td>
                       <td className="derecha">
                         <MontoMovimiento m={m} />

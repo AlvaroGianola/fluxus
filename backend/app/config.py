@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     rate_limit_enabled: bool = True
 
+    # Categorización automática (Fase 4)
+    modelos_dir: str = "/opt/fluxus/modelos"
+    nlp_umbral: float = 0.55
+
     # Correo
     smtp_host: str = "mailpit"
     smtp_port: int = 1025

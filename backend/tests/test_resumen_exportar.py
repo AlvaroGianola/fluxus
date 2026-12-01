@@ -49,7 +49,8 @@ def test_resumen_en_usd_separado(api):
     b = api.get("/resumen", params={"moneda": "USD"}).json()
     assert b["saldo_actual"] == "-12.50"
     assert b["gastos_mes"] == "12.50"
-    assert b["gastos_por_categoria"][0]["nombre"] == "Otros"
+    # "Suscripción" sin categoría elegida: CU-05 la categoriza como Servicios.
+    assert b["gastos_por_categoria"][0]["nombre"] == "Servicios"
 
 
 def test_evolucion_del_saldo_30_dias(api, clock):

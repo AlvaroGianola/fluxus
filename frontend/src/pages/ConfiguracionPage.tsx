@@ -5,17 +5,19 @@ import { auth, finanzas, mensajeDeError, type Moneda, type TipoCuenta } from '..
 import { passwordValida } from '../auth/politica.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Aviso, { type TipoAviso } from '../components/Aviso.tsx'
+import ConfigCategorizacion from '../components/ConfigCategorizacion.tsx'
 import RequisitosPassword from '../components/RequisitosPassword.tsx'
 import { Campo, Card, Drawer, Esqueleto, Vacio } from '../components/ui.tsx'
 import { useCarga } from '../hooks/useCarga.ts'
 import { ETIQUETA_TIPO_CUENTA, MONEDAS, formatearMonto } from '../utils/formato.ts'
 
-type Tab = 'perfil' | 'seguridad' | 'cuentas'
+type Tab = 'perfil' | 'seguridad' | 'cuentas' | 'categorizacion'
 type Msg = { tipo: TipoAviso; texto: string } | null
 const TABS: [Tab, string][] = [
   ['perfil', 'Perfil'],
   ['seguridad', 'Seguridad'],
   ['cuentas', 'Cuentas'],
+  ['categorizacion', 'Categorización'],
 ]
 
 export default function ConfiguracionPage() {
@@ -25,7 +27,7 @@ export default function ConfiguracionPage() {
   return (
     <>
       <div className="encabezado">
-        <p>Administrá tus datos, tu contraseña y tus cuentas.</p>
+        <p>Administrá tus datos, tu contraseña, tus cuentas y la categorización automática.</p>
       </div>
       <div className="tabs" role="tablist">
         {TABS.map(([t, texto]) => (
@@ -37,6 +39,7 @@ export default function ConfiguracionPage() {
       {tab === 'perfil' && <Perfil />}
       {tab === 'seguridad' && <Seguridad />}
       {tab === 'cuentas' && <Cuentas />}
+      {tab === 'categorizacion' && <ConfigCategorizacion />}
     </>
   )
 }

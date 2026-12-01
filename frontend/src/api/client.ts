@@ -196,9 +196,13 @@ export interface Movimiento {
   cuenta_alias: string
   categoria_id: string | null
   categoria_nombre: string | null
+  categoria_origen?: OrigenCategoria | null
+  categoria_confianza?: string | null
   origen: string
   estado: string
 }
+
+export type OrigenCategoria = 'MANUAL' | 'REGLA' | 'HISTORIAL' | 'MODELO' | 'OTROS'
 
 export interface NuevoMovimiento {
   tipo: 'INGRESO' | 'GASTO'
@@ -289,7 +293,12 @@ export const finanzas = {
       { method: 'POST', body: datos },
     ),
   historico: (filtros: FiltrosHistorico = {}) => apiAuth<Historico>(`/movimientos${query(filtros)}`),
-  modificar: (id: string, cambios: Partial<Omit<NuevoMovimiento, 'confirmar_retroactivo'>>) =>
+  modificar: (
+    id: string,
+    cambios: Partial<Omit<NuevoMovimiento, 'confirmar_retroactivo' | 'categoria_id'>> & {
+      categoria_id?: string | null
+    },
+  ) =>
     apiAuth<{ mensaje: string; movimiento: Movimiento }>(`/movimientos/${id}`, {
       method: 'PATCH',
       body: cambios,
@@ -312,6 +321,7 @@ export interface FilaImport {
   descripcion: string | null
   cuenta_alias: string | null
   categoria_nombre: string | null
+  categoria_metodo?: OrigenCategoria | null
   errores: string[]
   avisos: string[]
 }
@@ -358,6 +368,62 @@ export const importacion = {
     ),
   deshacer: (lote: string) => apiAuth<{ mensaje: string }>(`/importaciones/${lote}`, { method: 'DELETE' }),
   plantilla: () => descargar('/movimientos/plantilla'),
+}
+
+// ---- Categorización (CU-05)
+export interface Condiciones {
+  palabras: string[]
+  coincidir: 'alguna' | 'todas'
+  monto_min?: string | null
+  monto_max?: string | null
+}
+
+export interface Regla {
+  id: string
+  nombre: string
+  descripcion: string | null
+  condiciones: Condiciones
+  categoria_id: string
+  categoria_nombre: string
+  prioridad: number
+  activa: boolean
+}
+
+export type ReglaIn = Omit<Regla, 'id' | 'categoria_nombre' | 'descripcion'> & { descripcion?: string }
+
+export interface MetricasCategorizacion {
+  modelo: {
+    estado: 'ok' | 'sin_modelo'
+    version: string | null
+    entrenado: string | null
+    umbral: number
+    precision_no_vistos: number | null
+    precision_vistos: number | null
+  }
+  uso: {
+    gastos: number
+    por_origen: Record<OrigenCategoria, number>
+    automaticos: number
+    sugerencias_evaluadas: number
+    sugerencias_corregidas: number
+    precision_observada: number | null
+  }
+}
+
+export const categorizacion = {
+  reglas: () => apiAuth<Regla[]>('/reglas'),
+  crearRegla: (datos: ReglaIn) =>
+    apiAuth<{ mensaje: string; regla: Regla }>('/reglas', { method: 'POST', body: datos }),
+  actualizarRegla: (id: string, cambios: Partial<ReglaIn>) =>
+    apiAuth<{ mensaje: string; regla: Regla }>(`/reglas/${id}`, { method: 'PATCH', body: cambios }),
+  eliminarRegla: (id: string) => apiAuth<{ mensaje: string }>(`/reglas/${id}`, { method: 'DELETE' }),
+  recategorizar: () => apiAuth<{ mensaje: string }>('/categorizacion/recategorizar', { method: 'POST' }),
+  sugerir: (descripcion: string, monto?: string) =>
+    apiAuth<{ categoria_id: string; categoria_nombre: string; metodo: OrigenCategoria; confianza: string }>(
+      '/categorizacion/sugerir',
+      { method: 'POST', body: { descripcion, monto: monto || undefined } },
+    ),
+  metricas: () => apiAuth<MetricasCategorizacion>('/categorizacion/metricas'),
 }
 
 /** Descarga autenticada (CSV): baja el archivo con el token y lo entrega al navegador. */

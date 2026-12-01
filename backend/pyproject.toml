@@ -19,6 +19,8 @@ dependencies = [
     "tzdata>=2024.1",
     "openpyxl>=3.1",
     "python-multipart>=0.0.20",
+    "scikit-learn>=1.5",
+    "joblib>=1.4",
 ]
 
 [dependency-groups]
@@ -47,4 +49,6 @@ ignore = []
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S311"]  # asserts, claves falsas, random no criptográfico
 "app/scripts/seed_dev.py" = ["S311"]  # datos sintéticos: random con semilla fija
+"app/ml/dataset.py" = ["S311"]  # dataset sintético: random con semilla fija
+"app/ml/entrenar.py" = ["E501"]  # plantilla del informe en Markdown (filas de tabla)
 "app/core/{mensajes,rate_limit}.py" = ["S105"]  # constantes con la palabra PASSWORD, no secretos

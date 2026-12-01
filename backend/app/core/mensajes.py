@@ -175,3 +175,14 @@ IMPORTAR_LOTE_NO_ENCONTRADO = "La importación no existe o ya fue deshecha."
 IMPORTAR_DESHECHA = (
     "Se deshizo la importación: se eliminaron {} movimientos y se recalcularon los saldos."
 )
+
+# CU-05 — Categorizar gasto (reglas y recategorización)
+REGLA_DATOS_INVALIDOS = (
+    "La regla no es válida. Indicá un nombre, al menos una palabra a buscar (hasta 20) y una "
+    "categoría; si usás montos, el mínimo no puede superar al máximo."
+)
+REGLA_NO_ENCONTRADA = "La regla no existe o no está disponible."
+REGLA_CREADA = "La regla fue creada. Se aplica a los próximos gastos."
+REGLA_ACTUALIZADA = "La regla fue actualizada."
+REGLA_ELIMINADA = "La regla fue eliminada."
+RECATEGORIZADOS = "Se recategorizaron {} gastos. Las categorías elegidas a mano no se modificaron."

@@ -30,11 +30,12 @@ from app.models import (
     Categoria,
     Cuenta,
     Movimiento,
+    OrigenCategoria,
     OrigenMovimiento,
     TipoMovimiento,
 )
+from app.services import categorizacion, saldos
 from app.services import movimientos as svc_mov
-from app.services import saldos
 from app.services.auditoria import auditar
 from app.services.lectura_archivos import Celda, leer_tabla
 
@@ -198,6 +199,7 @@ class Fila:
     errores: list[str] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
     duplicado: bool = False
+    categoria_metodo: str | None = None  # MANUAL (del archivo) o el método automático
 
     @property
     def valida(self) -> bool:
@@ -266,7 +268,7 @@ def _analizar(
             )
         )
     }
-    otros = svc_mov.categoria_por_defecto(session)
+    ctx = categorizacion.armar_contexto(session, usuario_id)
     hoy = a_local(ahora).date()
 
     def celda(valores: list[Celda], campo: str) -> Celda:
@@ -346,14 +348,20 @@ def _analizar(
             desc = desc[:MAX_DESCRIPCION]
         f.descripcion = desc or None
 
-        # Categoría (solo gastos)
+        # Categoría (solo gastos): la del archivo si coincide; si no, CU-05 automático.
         if f.tipo == TipoMovimiento.GASTO:
             nombre_cat = _texto(celda(valores, "categoria"))
             f.categoria = categorias.get(normalizar(nombre_cat)) if nombre_cat else None
             if f.categoria is None:
+                s = categorizacion.sugerir(ctx, f.descripcion, f.monto)
+                f.categoria, f.categoria_metodo = s.categoria, s.metodo.value
                 if nombre_cat:
-                    f.avisos.append(f"Categoría «{nombre_cat[:40]}» desconocida: queda en Otros.")
-                f.categoria = otros
+                    f.avisos.append(
+                        f"Categoría «{nombre_cat[:40]}» desconocida: se categoriza "
+                        f"automáticamente ({s.categoria.nombre})."
+                    )
+            else:
+                f.categoria_metodo = OrigenCategoria.MANUAL.value
 
     _marcar_duplicados(session, usuario_id, filas)
     columnas = {campo: _texto(encabezado[i]) for campo, i in col.items()}
@@ -423,6 +431,7 @@ def importar(
     ip: str | None,
 ) -> ResultadoImportacion:
     vista = _analizar(session, usuario_id, nombre, contenido, cuenta_defecto_id, ahora)
+    ctx = categorizacion.armar_contexto(session, usuario_id)
     por_numero = {f.numero: f for f in vista.filas}
     elegidas = sorted(set(filas_elegidas))
     if not elegidas:
@@ -452,7 +461,12 @@ def importar(
                 monto=f.monto,
                 moneda=f.moneda,
                 descripcion=f.descripcion,
-                categoria_id=f.categoria.id if f.categoria else None,
+                # Si la categoría fue automática se recalcula al registrar (mismo resultado).
+                categoria_id=(
+                    f.categoria.id
+                    if f.categoria and f.categoria_metodo == OrigenCategoria.MANUAL
+                    else None
+                ),
                 fecha=fecha,
                 confirmar_retroactivo=True,  # confirmar la importación es la confirmación
                 ahora=ahora,
@@ -461,6 +475,7 @@ def importar(
                 origen=OrigenMovimiento.OTRO,
                 referencia_externa=f"{PREFIJO_LOTE}{lote}",
                 auditar_alta=False,
+                contexto=ctx,
             )
         auditar(
             session,

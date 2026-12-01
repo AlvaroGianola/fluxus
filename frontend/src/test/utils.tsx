@@ -78,6 +78,8 @@ export const MOV = {
   cuenta_alias: 'Caja',
   categoria_id: 'k1',
   categoria_nombre: 'Alimentación',
+  categoria_origen: 'MODELO',
+  categoria_confianza: '0.87',
   origen: 'MANUAL',
   estado: 'CATEGORIZADA',
 }
@@ -100,8 +102,26 @@ export const RESUMEN = {
   recientes: [MOV],
 }
 
+export const METRICAS = {
+  modelo: { estado: 'ok', version: 'tfidf-logreg-abc', entrenado: '2026-12-01', umbral: 0.55, precision_no_vistos: 0.988, precision_vistos: 0.98 },
+  uso: {
+    gastos: 10,
+    por_origen: { MANUAL: 3, REGLA: 1, HISTORIAL: 1, MODELO: 4, OTROS: 1 },
+    automaticos: 6,
+    sugerencias_evaluadas: 6,
+    sugerencias_corregidas: 1,
+    precision_observada: 0.8333,
+  },
+}
+
 /** Rutas comunes de una sesión iniciada (refresh OK + cuentas + categorías + resumen). */
 export const CON_SESION = {
+  'GET /categorizacion/metricas': { status: 200, body: METRICAS },
+  'GET /reglas': { status: 200, body: [] as unknown },
+  'POST /categorizacion/sugerir': {
+    status: 200,
+    body: { categoria_id: 'k1', categoria_nombre: 'Alimentación', metodo: 'MODELO', confianza: '0.91' },
+  },
   'POST /auth/refresh': { status: 200, body: null as unknown },
   'GET /cuentas': { status: 200, body: CUENTAS },
   'GET /categorias': { status: 200, body: CATEGORIAS },

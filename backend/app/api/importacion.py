@@ -44,6 +44,7 @@ def _vista_out(v: svc.Vista) -> VistaImportOut:
                 descripcion=f.descripcion,
                 cuenta_alias=f.cuenta.alias if f.cuenta else None,
                 categoria_nombre=f.categoria.nombre if f.categoria else None,
+                categoria_metodo=f.categoria_metodo,
                 errores=f.errores,
                 avisos=f.avisos,
             )

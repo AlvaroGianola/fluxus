@@ -17,12 +17,15 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     Uuid,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -50,6 +53,16 @@ class OrigenMovimiento(StrEnum):
     BANCO = "BANCO"
     TARJETA = "TARJETA"
     OTRO = "OTRO"
+
+
+class OrigenCategoria(StrEnum):
+    """Cómo se decidió la categoría de un gasto (CU-05)."""
+
+    MANUAL = "MANUAL"  # la eligió el usuario (o venía en el archivo importado)
+    REGLA = "REGLA"  # regla del usuario (Tabla 6)
+    HISTORIAL = "HISTORIAL"  # el usuario ya había categorizado un gasto igual
+    MODELO = "MODELO"  # modelo NLP con confianza suficiente
+    OTROS = "OTROS"  # no se pudo identificar (CU-05 A1)
 
 
 class EstadoMovimiento(StrEnum):
@@ -140,6 +153,10 @@ class Movimiento(Base):
         CheckConstraint(_in("origen", OrigenMovimiento), name="origen_valido"),
         CheckConstraint(_in("estado", EstadoMovimiento), name="estado_valido"),
         CheckConstraint("monto > 0 OR (tipo = 'AJUSTE' AND monto <> 0)", name="monto_valido"),
+        CheckConstraint(
+            "categoria_origen IS NULL OR " + _in("categoria_origen", OrigenCategoria),
+            name="categoria_origen_valido",
+        ),
         Index("ix_movimiento_usuario_fecha", "usuario_id", "fecha"),
     )
 
@@ -157,8 +174,59 @@ class Movimiento(Base):
     origen: Mapped[str] = mapped_column(String(30), default=OrigenMovimiento.MANUAL.value)
     estado: Mapped[str] = mapped_column(String(20))
     referencia_externa: Mapped[str | None] = mapped_column(String(150))
+    # CU-05: cómo se decidió la categoría y con qué confianza (solo gastos).
+    categoria_origen: Mapped[str | None] = mapped_column(String(20))
+    categoria_confianza: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
     creado: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     actualizado: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     cuenta: Mapped[Cuenta] = relationship(foreign_keys=[cuenta_id], viewonly=True)
     categoria: Mapped[Categoria | None] = relationship(viewonly=True)
+
+
+class ReglaCategorizacion(Base):
+    """Tabla 6: regla del usuario. Tiene prioridad sobre el modelo (H0006).
+
+    condiciones = {"palabras": [...], "coincidir": "alguna" | "todas",
+                   "monto_min": "1000.00" | null, "monto_max": ... | null}
+    """
+
+    __tablename__ = "regla_categorizacion"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    usuario_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("usuario.id", ondelete="CASCADE"), index=True
+    )
+    nombre: Mapped[str] = mapped_column(String(100))
+    descripcion: Mapped[str | None] = mapped_column(Text)
+    condiciones: Mapped[dict] = mapped_column(JSONB)
+    categoria_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("categoria.id", ondelete="CASCADE"))
+    prioridad: Mapped[int] = mapped_column(Integer, default=100)
+    activa: Mapped[bool] = mapped_column(Boolean, default=True)
+    creado: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    categoria: Mapped[Categoria] = relationship(viewonly=True)
+
+
+class CategorizacionAutomatica(Base):
+    """Tabla 7: cada sugerencia automática (D4: referencia al movimiento unificado)."""
+
+    __tablename__ = "categorizacion_automatica"
+    __table_args__ = (
+        CheckConstraint(
+            "metodo IN ('REGLA', 'HISTORIAL', 'MODELO', 'OTROS')", name="metodo_valido"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    movimiento_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("movimiento.id", ondelete="CASCADE"), index=True
+    )
+    categoria_sugerida_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("categoria.id", ondelete="CASCADE")
+    )
+    confianza: Mapped[Decimal] = mapped_column(Numeric(3, 2))
+    modelo_utilizado: Mapped[str] = mapped_column(String(100))
+    metodo: Mapped[str] = mapped_column(String(20))
+    corregida: Mapped[bool] = mapped_column(Boolean, default=False)
+    fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True))

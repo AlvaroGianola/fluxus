@@ -18,6 +18,8 @@ ENV RUFF_CACHE_DIR=/tmp/ruff-cache
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project
 COPY . .
+# Modelo de categorización (CU-05): se entrena acá, determinista, y no se versiona en git.
+RUN python -m app.ml.entrenar --salida /opt/fluxus/modelos
 USER app
 EXPOSE 8000
 CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
@@ -27,6 +29,7 @@ FROM base AS prod
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project --no-dev
 COPY . .
+RUN python -m app.ml.entrenar --salida /opt/fluxus/modelos
 USER app
 EXPOSE 8000
 CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]

@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react'
-import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowDownLeft, ArrowUpRight, Sparkles } from 'lucide-react'
 import {
+  categorizacion,
   finanzas,
   mensajeDeError,
+  type OrigenCategoria,
   type Categoria,
   type Cuenta,
   type Moneda,
@@ -10,7 +12,20 @@ import {
 } from '../api/client.ts'
 import { MONEDAS, MSG_MONTO_INVALIDO, fechaISO, hoyISO, montoValido } from '../utils/formato.ts'
 import Aviso from './Aviso.tsx'
-import { Campo } from './ui.tsx'
+import { Campo, ChipOrigen } from './ui.tsx'
+
+/** Valor del select para "que la categorice el sistema" (CU-05). */
+const AUTO = '__auto'
+
+/** Palabra clave para una regla a partir de la descripción (sin números ni signos). */
+function claveRegla(descripcion: string): string {
+  return descripcion
+    .toLowerCase()
+    .replace(/[0-9*#/_.-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 50)
+}
 
 export interface ResultadoForm {
   mensaje: string
@@ -38,7 +53,9 @@ export default function MovimientoForm({
   const cuenta = cuentas.find((c) => c.id === cuentaId)
   const [monto, setMonto] = useState(m?.monto ?? '')
   const [moneda, setMoneda] = useState<Moneda | ''>(m?.moneda ?? '')
-  const [categoriaId, setCategoriaId] = useState(m?.categoria_id ?? '')
+  const [categoriaId, setCategoriaId] = useState(m?.categoria_id ?? AUTO)
+  const [sugerencia, setSugerencia] = useState<{ nombre: string; metodo: OrigenCategoria; confianza: string } | null>(null)
+  const [crearRegla, setCrearRegla] = useState(false)
   const [descripcion, setDescripcion] = useState(m?.descripcion ?? '')
   const [fecha, setFecha] = useState(m ? fechaISO(m.fecha) : hoyISO())
   const [confirmarRetro, setConfirmarRetro] = useState(false)
@@ -47,6 +64,34 @@ export default function MovimientoForm({
 
   const retroactivo = !m && fecha < hoyISO()
   const monedaEfectiva = moneda || cuenta?.moneda || 'ARS'
+  const categoriaElegida = categorias.find((c) => c.id === categoriaId)
+  // Ofrecer una regla cuando se corrige a mano una categoría automática.
+  const ofrecerRegla =
+    !!m &&
+    tipo === 'GASTO' &&
+    categoriaId !== AUTO &&
+    categoriaId !== m.categoria_id &&
+    m.categoria_origen !== 'MANUAL' &&
+    claveRegla(descripcion).length >= 3
+
+  // Vista previa de CU-05 mientras se escribe la descripción.
+  useEffect(() => {
+    if (tipo !== 'GASTO' || categoriaId !== AUTO || descripcion.trim().length < 3) {
+      setSugerencia(null)
+      return
+    }
+    let vigente = true
+    const t = setTimeout(() => {
+      categorizacion
+        .sugerir(descripcion, monto.replace(',', '.'))
+        .then((r) => vigente && setSugerencia({ nombre: r.categoria_nombre, metodo: r.metodo, confianza: r.confianza }))
+        .catch(() => vigente && setSugerencia(null))
+    }, 350)
+    return () => {
+      vigente = false
+      clearTimeout(t)
+    }
+  }, [tipo, categoriaId, descripcion, monto])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -69,22 +114,39 @@ export default function MovimientoForm({
           monto: montoNormalizado,
           moneda: moneda || undefined,
           descripcion: descripcion.trim() || undefined,
-          categoria_id: tipo === 'GASTO' && categoriaId ? categoriaId : undefined,
+          categoria_id: tipo === 'GASTO' && categoriaId !== AUTO ? categoriaId : undefined,
           fecha: fecha === hoyISO() ? undefined : fecha,
           confirmar_retroactivo: retroactivo && confirmarRetro,
         })
         onListo({ mensaje: r.mensaje, advertencia: r.advertencia })
       } else {
-        const cambios: Record<string, string | undefined> = {}
+        const cambios: Record<string, string | null | undefined> = {}
         if (tipo !== m.tipo) cambios.tipo = tipo
         if (montoNormalizado !== m.monto) cambios.monto = montoNormalizado
         if (monedaEfectiva !== m.moneda) cambios.moneda = monedaEfectiva
         if (descripcion !== (m.descripcion ?? '')) cambios.descripcion = descripcion
         if (fecha !== fechaISO(m.fecha)) cambios.fecha = fecha
         if (cuentaId !== m.cuenta_id) cambios.cuenta_id = cuentaId
-        if (tipo === 'GASTO' && categoriaId !== (m.categoria_id ?? '')) cambios.categoria_id = categoriaId || undefined
+        if (tipo === 'GASTO') {
+          if (categoriaId === AUTO) {
+            if (m.categoria_origen === 'MANUAL') cambios.categoria_id = null // pedir CU-05 de nuevo
+          } else if (categoriaId !== m.categoria_id) {
+            cambios.categoria_id = categoriaId
+          }
+        }
         const r = await finanzas.modificar(m.id, cambios)
-        onListo({ mensaje: r.mensaje })
+        let mensaje = r.mensaje
+        if (crearRegla && ofrecerRegla && categoriaElegida) {
+          const regla = await categorizacion.crearRegla({
+            nombre: `${claveRegla(descripcion)} → ${categoriaElegida.nombre}`.slice(0, 100),
+            condiciones: { palabras: [claveRegla(descripcion)], coincidir: 'alguna' },
+            categoria_id: categoriaElegida.id,
+            prioridad: 100,
+            activa: true,
+          })
+          mensaje = `${mensaje} ${regla.mensaje}`
+        }
+        onListo({ mensaje })
       }
     } catch (err) {
       setError(mensajeDeError(err))
@@ -126,13 +188,19 @@ export default function MovimientoForm({
         {tipo === 'GASTO' && (
           <Campo label="Tipo de gasto" ayuda="(categoría)" className="ancho">
             <select className="select" value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)}>
-              {!m && <option value="">Sin elegir (queda en Otros)</option>}
+              <option value={AUTO}>{m ? 'Automática (volver a calcular)' : 'Automática (NLP)'}</option>
               {categorias.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombre}
                 </option>
               ))}
             </select>
+            {sugerencia && (
+              <span className="ayuda fila" style={{ gap: '0.4rem', marginTop: '0.2rem' }} aria-live="polite">
+                <Sparkles size={13} /> Sugerencia: <strong>{sugerencia.nombre}</strong>
+                <ChipOrigen origen={sugerencia.metodo} confianza={sugerencia.confianza} />
+              </span>
+            )}
           </Campo>
         )}
         <Campo label="Fecha">
@@ -146,6 +214,12 @@ export default function MovimientoForm({
         <label className="check">
           <input type="checkbox" checked={confirmarRetro} onChange={(e) => setConfirmarRetro(e.target.checked)} />
           Confirmo que quiero registrar un movimiento con fecha anterior a hoy
+        </label>
+      )}
+      {ofrecerRegla && categoriaElegida && (
+        <label className="check">
+          <input type="checkbox" checked={crearRegla} onChange={(e) => setCrearRegla(e.target.checked)} />
+          Crear una regla: los gastos que digan «{claveRegla(descripcion)}» van a {categoriaElegida.nombre}
         </label>
       )}
       {error && <Aviso tipo="error">{error}</Aviso>}

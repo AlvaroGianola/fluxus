@@ -3,6 +3,7 @@
 import os
 import re
 import secrets
+import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -15,6 +16,9 @@ os.environ["OTP_SECRET"] = secrets.token_hex(32)
 os.environ["COOKIE_SECURE"] = "false"  # TestClient usa http://
 os.environ["RATE_LIMIT_ENABLED"] = "false"  # se activa solo en su test
 os.environ["APP_PUBLIC_URL"] = "http://fluxus.test"
+# Modelo de categorización de los tests: uno reducido, entrenado una vez por sesión.
+_MODELOS_TEST = tempfile.mkdtemp(prefix="fluxus-modelos-")
+os.environ["MODELOS_DIR"] = _MODELOS_TEST
 
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402
@@ -47,6 +51,16 @@ def alembic_config() -> Config:
 @pytest.fixture(scope="session", autouse=True)
 def _esquema() -> None:
     command.upgrade(alembic_config(), "head")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _modelo_nlp() -> None:
+    from app.ml.categorizador import entrenar
+    from app.ml.dataset import generar
+    from app.services.categorizacion import get_modelo
+
+    entrenar(generar(n_por_categoria=300)).guardar(Path(_MODELOS_TEST))
+    get_modelo.cache_clear()
 
 
 @pytest.fixture(autouse=True)

@@ -48,6 +48,8 @@ def movimiento_out(m: Movimiento) -> MovimientoOut:
         cuenta_alias=m.cuenta.alias,
         categoria_id=m.categoria_id,
         categoria_nombre=m.categoria.nombre if m.categoria else None,
+        categoria_origen=m.categoria_origen,
+        categoria_confianza=m.categoria_confianza,
         origen=m.origen,
         estado=m.estado,
         creado=m.creado,

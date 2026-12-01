@@ -298,3 +298,86 @@ describe('Importar movimientos (CU-19)', () => {
     expect(await within(panel).findByText(msg)).toBeInTheDocument()
   })
 })
+
+describe('Categorización automática (CU-05)', () => {
+  it('la tabla muestra cómo se categorizó cada gasto y el KPI de automáticas', async () => {
+    mockApi(CON_SESION)
+    renderApp('/movimientos')
+    const fila = (await screen.findByText('Supermercado')).closest('tr')!
+    expect(within(fila).getByText('Automática 87%')).toBeInTheDocument()
+    expect(await screen.findByRole('article', { name: 'Categorías automáticas' })).toHaveTextContent('60%')
+  })
+
+  it('el alta usa "Automática" por defecto y muestra la sugerencia en vivo', async () => {
+    const fetchMock = mockApi({
+      ...CON_SESION,
+      'POST /movimientos': {
+        status: 201,
+        body: { mensaje: 'El gasto fue registrado exitosamente.', advertencia: null, saldo_resultante: '0', movimiento: MOV },
+      },
+    })
+    renderApp('/movimientos')
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo movimiento' }))
+    const panel = await screen.findByRole('dialog', { name: 'Nuevo movimiento' })
+    expect(within(panel).getByLabelText(/Tipo de gasto/)).toHaveValue('__auto')
+    fireEvent.change(within(panel).getByLabelText('Descripción'), { target: { value: 'COMPRA COTO' } })
+    expect(await within(panel).findByText('Alimentación', { selector: 'strong' })).toBeInTheDocument()
+    fireEvent.change(within(panel).getByLabelText('Monto'), { target: { value: '100' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Registrar gasto' }))
+    await screen.findByText('El gasto fue registrado exitosamente.')
+    const alta = fetchMock.mock.calls.find(([u, i]) => u === '/api/movimientos' && i?.method === 'POST')
+    expect(JSON.parse(String(alta?.[1]?.body)).categoria_id).toBeUndefined()
+  })
+
+  it('al corregir una categoría automática ofrece crear una regla', async () => {
+    const fetchMock = mockApi({
+      ...CON_SESION,
+      'PATCH /movimientos/m1': {
+        status: 200,
+        body: { mensaje: 'El movimiento fue actualizado exitosamente.', movimiento: MOV },
+      },
+      'POST /reglas': { status: 201, body: { mensaje: 'La regla fue creada.', regla: {} } },
+    })
+    renderApp('/movimientos')
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }))
+    const panel = await screen.findByRole('dialog', { name: 'Editar movimiento' })
+    fireEvent.change(within(panel).getByLabelText(/Tipo de gasto/), { target: { value: 'k7' } })
+    fireEvent.click(within(panel).getByLabelText(/Crear una regla/))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText(/La regla fue creada/)).toBeInTheDocument()
+    const regla = fetchMock.mock.calls.find(([u]) => u === '/api/reglas')
+    expect(JSON.parse(String(regla?.[1]?.body))).toMatchObject({
+      categoria_id: 'k7',
+      condiciones: { palabras: ['supermercado'], coincidir: 'alguna' },
+    })
+  })
+
+  it('configuración muestra métricas, crea reglas y recategoriza', async () => {
+    const fetchMock = mockApi({
+      ...CON_SESION,
+      'POST /reglas': { status: 201, body: { mensaje: 'La regla fue creada. Se aplica a los próximos gastos.', regla: {} } },
+      'POST /categorizacion/recategorizar': { status: 200, body: { mensaje: 'Se recategorizaron 3 gastos.' } },
+    })
+    renderApp('/configuracion?tab=categorizacion')
+    expect(await screen.findByRole('article', { name: 'Precisión del modelo' })).toHaveTextContent('98,8%')
+    expect(screen.getByRole('article', { name: 'Precisión observada' })).toHaveTextContent('83,3%')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva regla' }))
+    const panel = await screen.findByRole('dialog', { name: 'Nueva regla' })
+    fireEvent.change(within(panel).getByLabelText('Nombre'), { target: { value: 'Apps de viaje' } })
+    fireEvent.change(within(panel).getByLabelText(/Si la descripción contiene/), { target: { value: 'uber, cabify' } })
+    await within(panel).findByRole('option', { name: 'Otros' })
+    fireEvent.change(within(panel).getByLabelText('Categoría'), { target: { value: 'k7' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Crear regla' }))
+    expect(await screen.findByText(/La regla fue creada/)).toBeInTheDocument()
+    const regla = fetchMock.mock.calls.find(([u, i]) => u === '/api/reglas' && i?.method === 'POST')
+    expect(JSON.parse(String(regla?.[1]?.body))).toMatchObject({
+      nombre: 'Apps de viaje',
+      categoria_id: 'k7',
+      condiciones: { palabras: ['uber', 'cabify'] },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Recategorizar' }))
+    expect(await screen.findByText('Se recategorizaron 3 gastos.')).toBeInTheDocument()
+  })
+})

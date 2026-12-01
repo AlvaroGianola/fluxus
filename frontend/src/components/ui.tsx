@@ -187,3 +187,37 @@ export function MontoMovimiento({ m }: { m: Pick<Movimiento, 'tipo' | 'monto' | 
     </span>
   )
 }
+
+const ORIGENES = {
+  MODELO: { texto: 'Automática', clase: 'info' },
+  REGLA: { texto: 'Regla', clase: 'ok' },
+  HISTORIAL: { texto: 'Aprendida', clase: 'ok' },
+  MANUAL: { texto: 'Manual', clase: '' },
+  OTROS: { texto: 'Sin identificar', clase: 'alerta' },
+} as const
+
+/** Cómo se decidió la categoría (CU-05), como la columna "NLP" del prototipo. */
+export function ChipOrigen({
+  origen,
+  confianza,
+}: {
+  origen?: keyof typeof ORIGENES | null
+  confianza?: string | null
+}) {
+  if (!origen) return null
+  const o = ORIGENES[origen]
+  const pct = origen === 'MODELO' && confianza ? ` ${Math.round(Number(confianza) * 100)}%` : ''
+  const titulo = {
+    MODELO: 'Categoría asignada por el modelo NLP',
+    REGLA: 'Categoría asignada por una de tus reglas',
+    HISTORIAL: 'Aprendida de una corrección tuya anterior',
+    MANUAL: 'Elegida por vos',
+    OTROS: 'No se pudo identificar: quedó en Otros',
+  }[origen]
+  return (
+    <span className={`badge ${o.clase}`} title={titulo}>
+      {o.texto}
+      {pct}
+    </span>
+  )
+}

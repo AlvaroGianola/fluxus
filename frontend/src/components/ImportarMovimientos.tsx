@@ -3,7 +3,7 @@ import { ArrowLeft, Download, FileSpreadsheet, Undo2, UploadCloud } from 'lucide
 import { importacion, mensajeDeError, type Cuenta, type VistaImport } from '../api/client.ts'
 import { formatearFecha } from '../utils/formato.ts'
 import Aviso, { type TipoAviso } from './Aviso.tsx'
-import { Campo, MontoMovimiento } from './ui.tsx'
+import { Campo, ChipOrigen, MontoMovimiento } from './ui.tsx'
 
 type Paso =
   | { kind: 'archivo' }
@@ -205,7 +205,14 @@ export default function ImportarMovimientos({
                       </span>
                     ))}
                   </td>
-                  <td className="ocultar-movil">{f.categoria_nombre ?? (f.tipo === 'INGRESO' ? 'Ingreso' : '—')}</td>
+                  <td className="ocultar-movil">
+                    {f.categoria_nombre ?? (f.tipo === 'INGRESO' ? 'Ingreso' : '—')}
+                    {f.categoria_metodo && f.categoria_metodo !== 'MANUAL' && (
+                      <span className="nota-fila">
+                        <ChipOrigen origen={f.categoria_metodo} />
+                      </span>
+                    )}
+                  </td>
                   <td className="derecha">
                     {f.tipo && f.monto && f.moneda ? <MontoMovimiento m={{ tipo: f.tipo, monto: f.monto, moneda: f.moneda }} /> : '—'}
                   </td>
@@ -254,8 +261,8 @@ export default function ImportarMovimientos({
         </select>
       </Campo>
       <p className="muted">
-        Montos negativos o la columna «Tipo» indican los gastos. Las categorías se buscan por nombre; si no coinciden, el
-        gasto queda en «Otros». También podés subir un archivo generado con «Exportar CSV».
+        Montos negativos o la columna «Tipo» indican los gastos. Las categorías se buscan por nombre; si faltan o no
+        coinciden, el gasto se categoriza automáticamente. También podés subir un archivo generado con «Exportar CSV».
       </p>
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
       <div className="fila entre" style={{ flexWrap: 'wrap' }}>

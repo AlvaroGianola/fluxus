@@ -143,7 +143,9 @@ def main() -> int:
                         continue
                     origen = tarjeta if rnd.random() < 0.4 else caja
                     monto = Decimal(rnd.randint(lo, hi)).quantize(Decimal("1"))
-                    mov("GASTO", origen, monto, fecha, rnd.choice(descs), cat)
+                    # 40 % sin categoría elegida: los categoriza CU-05 (modelo NLP).
+                    elegida = cat if rnd.random() < 0.6 else None
+                    mov("GASTO", origen, monto, fecha, rnd.choice(descs), elegida)
                     total += 1
             # Algún consumo en dólares en la tarjeta (saldo multi-moneda).
             if mes % 3 == 1:

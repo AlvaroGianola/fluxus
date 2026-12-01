@@ -91,6 +91,8 @@ class MovimientoOut(BaseModel):
     cuenta_alias: str
     categoria_id: uuid.UUID | None
     categoria_nombre: str | None
+    categoria_origen: str | None = None
+    categoria_confianza: Decimal | None = None
     origen: str
     estado: str
     creado: datetime
@@ -191,6 +193,7 @@ class FilaImportOut(BaseModel):
     descripcion: str | None
     cuenta_alias: str | None
     categoria_nombre: str | None
+    categoria_metodo: str | None = None
     errores: list[str]
     avisos: list[str]
 
@@ -214,3 +217,80 @@ class LoteOut(BaseModel):
     lote: uuid.UUID
     cantidad: int
     creado: datetime
+
+
+# ------------------------------------------------------------------ categorización (CU-05)
+class CondicionesIn(BaseModel):
+    palabras: list[str] = Field(max_length=20)
+    coincidir: str = "alguna"
+    monto_min: MontoIn | None = None
+    monto_max: MontoIn | None = None
+
+
+class ReglaIn(BaseModel):
+    nombre: str = Field(max_length=200)
+    descripcion: str | None = Field(default=None, max_length=1000)
+    condiciones: CondicionesIn
+    categoria_id: uuid.UUID
+    prioridad: int = 100
+    activa: bool = True
+
+
+class ReglaPatch(BaseModel):
+    nombre: str | None = Field(default=None, max_length=200)
+    descripcion: str | None = Field(default=None, max_length=1000)
+    condiciones: CondicionesIn | None = None
+    categoria_id: uuid.UUID | None = None
+    prioridad: int | None = None
+    activa: bool | None = None
+
+
+class ReglaOut(BaseModel):
+    id: uuid.UUID
+    nombre: str
+    descripcion: str | None
+    condiciones: dict
+    categoria_id: uuid.UUID
+    categoria_nombre: str
+    prioridad: int
+    activa: bool
+
+
+class ReglaRespuesta(BaseModel):
+    mensaje: str
+    regla: ReglaOut
+
+
+class SugerenciaIn(BaseModel):
+    descripcion: str = Field(max_length=500)
+    monto: MontoIn | None = None
+
+
+class SugerenciaOut(BaseModel):
+    categoria_id: uuid.UUID
+    categoria_nombre: str
+    metodo: str
+    confianza: Decimal
+
+
+class MetricasModeloOut(BaseModel):
+    estado: str
+    version: str | None
+    entrenado: str | None
+    umbral: float
+    precision_no_vistos: float | None
+    precision_vistos: float | None
+
+
+class MetricasUsoOut(BaseModel):
+    gastos: int
+    por_origen: dict[str, int]
+    automaticos: int
+    sugerencias_evaluadas: int
+    sugerencias_corregidas: int
+    precision_observada: float | None
+
+
+class MetricasOut(BaseModel):
+    modelo: MetricasModeloOut
+    uso: MetricasUsoOut

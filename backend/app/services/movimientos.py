@@ -23,11 +23,12 @@ from app.models import (
     Categoria,
     EstadoMovimiento,
     Movimiento,
+    OrigenCategoria,
     OrigenMovimiento,
     TipoCuenta,
     TipoMovimiento,
 )
-from app.services import cuentas, saldos
+from app.services import categorizacion, cuentas, saldos
 from app.services.auditoria import auditar
 
 log = logging.getLogger(__name__)
@@ -159,6 +160,7 @@ def registrar(
     origen: str = OrigenMovimiento.MANUAL,
     referencia_externa: str | None = None,
     auditar_alta: bool = True,
+    contexto: "categorizacion.Contexto | None" = None,
 ) -> ResultadoRegistro:
     invalido = AppError(422, "DATOS_INVALIDOS", mensajes.MOVIMIENTO_DATOS_INVALIDOS)
     if tipo not in TipoMovimiento.__members__:
@@ -179,14 +181,26 @@ def registrar(
         exigir_confirmacion=tipo != TipoMovimiento.AJUSTE,
         confirmado=confirmar_retroactivo,
     )
-    cat_id = _resolver_categoria(session, usuario_id, tipo, categoria_id, invalido)
     desc = _descripcion(descripcion, invalido)
+    # CU-05: un gasto sin categoría elegida se categoriza automáticamente (paso 8 de CU-03).
+    sugerencia = None
+    if tipo == TipoMovimiento.GASTO and categoria_id is None:
+        ctx = contexto or categorizacion.armar_contexto(session, usuario_id)
+        sugerencia = categorizacion.sugerir(ctx, desc, valor)
+        cat_id: uuid.UUID | None = sugerencia.categoria.id
+    else:
+        cat_id = _resolver_categoria(session, usuario_id, tipo, categoria_id, invalido)
 
     try:
         mov = Movimiento(
             usuario_id=usuario_id,
             cuenta_id=cuenta.id,
             categoria_id=cat_id,
+            categoria_origen=(
+                OrigenCategoria.MANUAL.value
+                if tipo == TipoMovimiento.GASTO and sugerencia is None
+                else None
+            ),
             tipo=tipo,
             monto=valor,
             moneda=moneda,
@@ -200,6 +214,8 @@ def registrar(
         )
         session.add(mov)
         session.flush()
+        if sugerencia is not None:
+            categorizacion.aplicar(session, mov, sugerencia, ahora)
         # Paso 7/8: CU-04 en la misma transacción.
         nuevo_saldo = saldos.aplicar(session, cuenta.id, moneda, saldos.impacto(tipo, valor))
         if auditar_alta:
@@ -438,17 +454,30 @@ def modificar(
         else mov.descripcion
     )
 
-    # Categoría: solo gastos. Si pasa a gasto sin categoría, queda "Otros" (CU-03).
+    # Categoría (solo gastos). Elegida a mano → MANUAL. Se recategoriza automáticamente
+    # (CU-05) si se pide explícitamente (categoria_id = null), si pasa a ser gasto o si
+    # cambia la descripción de un gasto con categoría automática.
+    manual = False
+    sugerencia = None
     if tipo != TipoMovimiento.GASTO:
         categoria_id = None
-    elif "categoria_id" in cambios:
+    elif cambios.get("categoria_id") is not None:
         categoria_id = _resolver_categoria(
             session, usuario_id, tipo, cambios["categoria_id"], invalido
         )
-    elif mov.tipo == TipoMovimiento.GASTO:
-        categoria_id = mov.categoria_id
+        manual = True
+    elif (
+        "categoria_id" in cambios
+        or mov.tipo != TipoMovimiento.GASTO
+        or (descripcion != mov.descripcion and mov.categoria_origen != OrigenCategoria.MANUAL)
+    ):
+        ctx = categorizacion.armar_contexto(session, usuario_id, excluir_movimiento=mov.id)
+        sugerencia = categorizacion.sugerir(ctx, descripcion, monto)
+        categoria_id = sugerencia.categoria.id
     else:
-        categoria_id = categoria_por_defecto(session).id
+        categoria_id = mov.categoria_id
+    # Confirmar a mano la categoría automática también es un cambio (pasa a MANUAL).
+    confirma_manual = manual and mov.categoria_origen != OrigenCategoria.MANUAL
 
     nuevo = {
         "tipo": tipo,
@@ -460,17 +489,27 @@ def modificar(
         "categoria_id": categoria_id,
     }
     modificados = [c for c in CAMPOS_EDITABLES if getattr(mov, c) != nuevo[c]]
-    if not modificados:  # A4: sin persistencia ni recálculo
-        raise AppError(422, "SIN_CAMBIOS", mensajes.MODIFICAR_SIN_CAMBIOS)
+    if not modificados and not confirma_manual and sugerencia is None:
+        raise AppError(422, "SIN_CAMBIOS", mensajes.MODIFICAR_SIN_CAMBIOS)  # A4
 
     try:
         # CU-04: se revierte el impacto anterior y se aplica el nuevo (misma transacción).
         saldos.aplicar(session, mov.cuenta_id, mov.moneda, -saldos.impacto(mov.tipo, mov.monto))
+        if manual and categoria_id != mov.categoria_id:
+            categorizacion.marcar_corregida(session, mov)  # para la precisión observada
         for campo in modificados:
             setattr(mov, campo, nuevo[campo])
+        if tipo != TipoMovimiento.GASTO:
+            mov.categoria_origen = None
+            mov.categoria_confianza = None
+        elif manual:
+            mov.categoria_origen = OrigenCategoria.MANUAL.value
+            mov.categoria_confianza = None
         mov.estado = _estado(mov.tipo)
         mov.actualizado = ahora
         session.flush()
+        if sugerencia is not None:
+            categorizacion.aplicar(session, mov, sugerencia, ahora)
         saldos.aplicar(session, mov.cuenta_id, mov.moneda, saldos.impacto(mov.tipo, mov.monto))
         auditar(
             session,
@@ -481,7 +520,7 @@ def modificar(
             ahora=ahora,
             ip=ip,
             # Solo los nombres de los campos, nunca los valores (datos financieros).
-            detalle={"motivo": ",".join(modificados)},
+            detalle={"motivo": ",".join(modificados or ["categoria"])},
         )
         session.commit()
     except SQLAlchemyError as e:  # A3

@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import get_settings
 from app.db import get_engine
+from app.services.categorizacion import estado_modelo
 
 router = APIRouter(tags=["health"])
 log = logging.getLogger(__name__)
@@ -32,4 +33,7 @@ def health(engine: Annotated[Engine, Depends(get_engine)]) -> JSONResponse:
             status_code=503,
             content={"status": "degraded", "db": "error", "version": version},
         )
-    return JSONResponse(content={"status": "ok", "db": "ok", "version": version})
+    # El modelo NLP es opcional: sin él la app funciona y los gastos quedan en "Otros".
+    return JSONResponse(
+        content={"status": "ok", "db": "ok", "nlp": estado_modelo(), "version": version}
+    )

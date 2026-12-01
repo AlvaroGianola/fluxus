@@ -1,18 +1,19 @@
 # ESTADO_PROYECTO.md — Fluxus
 
-_Última actualización: 30/11/2026 · Sesión 2 (Fases 0, 2, 3 y rediseño de UI)_
+_Última actualización: 30/11/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19 y Fase 4)_
 
 ## Estado general
-**Último trabajo:** CU-19, importación de movimientos desde CSV o Excel (ADR-0013), con los tests en verde. **Todavía no tiene commit:** se espera el OK del usuario.
+**Último trabajo:** Fase 4, categorización automática de gastos (CU-05 · H0006–H0008, ADR-0014), con los tests en verde. **Todavía no tiene commit:** se espera el OK del usuario.
 
-Antes: rediseño de la UI y CU-16, CU-17 y CU-18 (ADR-0012), en el commit `92aba35`, subido a `origin/main` con la CI de GitHub en verde.
+Antes: CU-19, importación desde CSV o Excel (`60c7d96`, en `origin/main`, CI en verde); rediseño de la UI y CU-16, CU-17 y CU-18 (`92aba35`).
 
 - Fase 0: terminada (commit `ade3125`).
 - Fase 2: terminada (commit `cffa99e`, en `origin/main`, CI de GitHub en verde).
 - Fase 3: terminada (commit `3ce751e`, en `origin/main`).
 - **Parte visual de la Fase 7: adelantada** (ADR-0012). La Fase 7 queda reducida a las tarjetas prospectivas, el centro de alertas, el simulador y las pruebas E2E.
 - **Fase 1: diferida** por decisión del usuario. Se desarrolla e itera en local; el usuario se encarga más adelante del despliegue.
-- **Próxima:** Fase 4 (NLP: categorización automática, CU-05 · H0006–H0008). Hay que planificarla y esperar la aprobación.
+- **Fase 4:** terminada (sin commit todavía).
+- **Próxima:** Fase 5 (proyección del saldo y alertas: CU-09, CU-06 · H0009–H0013). Hay que planificarla y esperar la aprobación.
 
 Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP está en `docs/especificacion/` y queda ignorado por git porque tiene datos personales. El texto extraído para consultarlo se puede regenerar con pypdf en un contenedor; ver la sección de notas.
 
@@ -58,6 +59,33 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 - **Verificación manual:**
   - Seed cargado y saldos de las 3 cuentas consistentes con sus movimientos.
   - En el navegador: login con el usuario sintético, totales correctos, histórico con filtros combinados, edición de un monto con el balance recalculado (+$100 reflejado en Visa y en el total).
+
+### Sesión 2 — Fase 4: categorización automática (CU-05 · H0006–H0008, ADR-0014)
+- **Orden de decisión:** reglas del usuario → historial de correcciones manuales → modelo TF-IDF + regresión logística (umbral 0,55) → "Otros". Una categoría manual nunca se pisa.
+- **ML (`backend/app/ml/`):**
+  - Normalización y dataset sintético determinista: 8.400 ejemplos, comercios no vistos y marcas no vistas.
+  - Entrenamiento reproducible al construir la imagen (unos 15 s) e informe en `ml/reportes/`.
+  - Hoja de datos en `ml/README.md`.
+  - **Métricas:** 98,0 % en comercios vistos, **98,8 % en comercios no vistos (H0008 cumple)** y 25,4 % en marcas no vistas sin rubro (informativo; lo cubren reglas e historial).
+- **Datos:** migración `0005` con `regla_categorizacion` (Tabla 6), `categorizacion_automatica` (Tabla 7, con `metodo` y `corregida`) y `movimiento.categoria_origen` / `categoria_confianza`, más el relleno de los gastos existentes.
+- **Integración:**
+  - Alta sin categoría (CU-03 paso 8).
+  - Edición: al cambiar la descripción, pasar a gasto o pedir "automática"; al corregir, marca la sugerencia como corregida.
+  - Importación: una categoría del archivo que coincide queda MANUAL; si no, se aplica CU-05.
+  - Recategorización a pedido.
+- **API:** `/reglas` (alta, cambios y baja), `/categorizacion/recategorizar`, `/categorizacion/sugerir`, `/categorizacion/metricas`, y `nlp` en `/api/health`.
+- **Frontend:**
+  - Movimientos: columna "Categorización" (*Automática 87 %*, *Regla*, *Aprendida*, *Manual*, *Sin identificar*) e indicador "Categorías automáticas".
+  - Formulario: "Automática (NLP)" por defecto con sugerencia en vivo; al corregir, ofrece crear una regla.
+  - Configuración → Categorización: métricas del modelo y del uso real, reglas y botón de recategorizar.
+- **Seed:** el 40 % de los gastos sin categoría elegida, para que se vea CU-05.
+- **Tests:**
+  - Backend: 271 (44 de categorización). Cubren normalización, dataset determinista, precisión ≥ 85 %, predicciones típicas, el orden de decisión, la integración con alta, edición e importación, recategorizar, las reglas, la propiedad, las métricas, health, el caso sin modelo y la migración.
+  - Frontend: 44.
+- **Verificación en el stack real:**
+  - Health con `nlp: ok`.
+  - Con el seed, 41 gastos se categorizaron solos (31 por historial y 10 por modelo), todos correctos.
+  - En el navegador: la columna, el indicador y la pestaña Categorización.
 
 ### Sesión 2 — CU-19 Importar movimientos (ADR-0013)
 - **Botón "Importar" en Movimientos:** abre un panel en tres pasos: archivo y cuenta, vista previa con selección (válidas tildadas, duplicados destildados, errores deshabilitados) y resultado con "Deshacer importación".
@@ -152,13 +180,14 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
   - `test/utils.tsx`: el mock admite query string y agrega datos de sesión de ejemplo.
 
 ## Pendiente para el siguiente paso
-1. **Commit de CU-19 y push**, si el usuario lo aprueba.
-2. **Fase 4 (NLP, CU-05 · H0006–H0008):**
+1. **Commit de la Fase 4 y push**, si el usuario lo aprueba.
+2. **Fase 5 (CU-09 proyección y CU-06 alertas · H0009–H0013):** leer los CU y las Tablas 8 a 14; proyección a 1, 3 y 6 meses (los AJUSTE se excluyen), job nocturno, motor de alertas con severidad, correo y avisos en la app; reporte de MAE y MAPE (D5). Hay que planificar y esperar la aprobación.
+3. **(Hecho) Fase 4 (NLP, CU-05 · H0006–H0008):**
    - Leer CU-05 y las Tablas 6 y 7 (ReglaCategorizacion y CategorizacionAutomatica).
    - Plan: dataset sintético, TF-IDF + regresión logística, reglas con prioridad, respaldo en "Otros", reclasificación manual e importación del CSV etiquetado.
    - En el punto de integración, `movimientos.registrar` hoy asigna "Otros" cuando falta la categoría (`_resolver_categoria`); ahí se va a enchufar el clasificador.
    - Hay que planificar y esperar la aprobación.
-3. **Fase 1 (diferida):** retomar el plan presentado en la sesión 2 cuando el usuario quiera desplegar.
+4. **Fase 1 (diferida):** retomar el plan presentado en la sesión 2 cuando el usuario quiera desplegar.
 
 ## Decisiones técnicas tomadas
 | ID | Decisión |
@@ -186,6 +215,10 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 | I-1 | CU-19: importación en dos pasos sin estado, todo o nada, como un lote que se puede deshacer (ADR-0013) |
 | I-2 | Duplicados destildados por defecto; categoría desconocida → "Otros"; `10,555` se interpreta como miles |
 | I-3 | Solo .csv y .xlsx; 2 MB y 5.000 filas; sin fórmulas ni macros; auditoría solo con la cantidad |
+| N-1 | CU-05: reglas → historial → modelo (umbral 0,55) → Otros; lo manual nunca se pisa (ADR-0014) |
+| N-2 | Un modelo global entrenado con un dataset sintético al construir la imagen; el `.joblib` no se versiona; los informes sí |
+| N-3 | H0008: test ≥ 85 % en comercios no vistos más "precisión observada" en uso real; la validación con datos reales queda a cargo del usuario |
+| N-4 | Tablas 6 y 7 implementadas (7 con `movimiento_id`, `metodo` y `corregida`); la Tabla 8 queda para la Fase 5 |
 
 ## Errores conocidos / notas
 - **Docker Desktop está instalado por usuario** (`%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`). Una terminal vieja puede no encontrar `docker`.
