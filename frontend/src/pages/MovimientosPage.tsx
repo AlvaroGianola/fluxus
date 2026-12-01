@@ -11,10 +11,12 @@ import {
   Scale,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react'
 import { finanzas, mensajeDeError, type FiltrosHistorico, type Movimiento } from '../api/client.ts'
 import Aviso, { type TipoAviso } from '../components/Aviso.tsx'
+import ImportarMovimientos from '../components/ImportarMovimientos.tsx'
 import MovimientoForm from '../components/MovimientoForm.tsx'
 import {
   Card,
@@ -34,7 +36,7 @@ const POR_PAGINA = 20
 const MSG_SIN_RESULTADOS =
   'No se encontraron movimientos que coincidan con los criterios de búsqueda seleccionados.'
 type Msg = { tipo: TipoAviso; texto: string }
-type Panel = { kind: 'nuevo' } | { kind: 'editar'; m: Movimiento } | null
+type Panel = { kind: 'nuevo' } | { kind: 'editar'; m: Movimiento } | { kind: 'importar' } | null
 
 const ETIQUETAS: Record<string, string> = {
   q: 'Búsqueda',
@@ -135,6 +137,14 @@ export default function MovimientosPage() {
       <div className="encabezado">
         <p>Analizá tus ingresos y gastos, filtrá y exportá tu historial.</p>
         <div className="fila">
+          <button
+            type="button"
+            className="btn btn-secundario"
+            onClick={() => setPanel({ kind: 'importar' })}
+            disabled={aux.datos?.cuentas.length === 0}
+          >
+            <Upload size={16} /> Importar
+          </button>
           <button type="button" className="btn btn-secundario" onClick={() => void exportar()}>
             <Download size={16} /> Exportar CSV
           </button>
@@ -324,7 +334,18 @@ export default function MovimientosPage() {
         )}
       </Card>
 
-      {panel && aux.datos && (
+      {panel?.kind === 'importar' && aux.datos && (
+        <Drawer
+          titulo="Importar movimientos"
+          descripcion="Subí un CSV o un Excel, revisá la vista previa y elegí qué importar."
+          onCerrar={() => setPanel(null)}
+          ancho
+        >
+          <ImportarMovimientos cuentas={aux.datos.cuentas} onCambio={() => void recargar()} />
+        </Drawer>
+      )}
+
+      {panel && panel.kind !== 'importar' && aux.datos && (
         <Drawer
           titulo={panel.kind === 'nuevo' ? 'Nuevo movimiento' : 'Editar movimiento'}
           descripcion={panel.kind === 'nuevo' ? 'Registrá un ingreso o un gasto.' : 'El balance se recalcula al guardar.'}

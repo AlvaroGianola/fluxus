@@ -18,6 +18,7 @@ LIMITE_REFRESH = "30/minute"
 LIMITE_REENVIO_OTP = "5/minute"
 LIMITE_RECUPERAR = "5/hour"
 LIMITE_CAMBIO_PASSWORD = "5/minute"
+LIMITE_IMPORTAR = "20/hour"  # previsualizar + confirmar cuentan por separado
 
 limiter = Limiter(key_func=get_remote_address, enabled=get_settings().rate_limit_enabled)
 

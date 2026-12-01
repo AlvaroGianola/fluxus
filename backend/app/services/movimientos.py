@@ -156,6 +156,9 @@ def registrar(
     ahora: datetime,
     ip: str | None,
     commit: bool = True,
+    origen: str = OrigenMovimiento.MANUAL,
+    referencia_externa: str | None = None,
+    auditar_alta: bool = True,
 ) -> ResultadoRegistro:
     invalido = AppError(422, "DATOS_INVALIDOS", mensajes.MOVIMIENTO_DATOS_INVALIDOS)
     if tipo not in TipoMovimiento.__members__:
@@ -189,7 +192,8 @@ def registrar(
             moneda=moneda,
             fecha=fecha_ok,
             descripcion=desc,
-            origen=OrigenMovimiento.MANUAL.value,
+            origen=OrigenMovimiento(origen).value,
+            referencia_externa=referencia_externa,
             estado=_estado(tipo),
             creado=ahora,
             actualizado=ahora,
@@ -198,16 +202,17 @@ def registrar(
         session.flush()
         # Paso 7/8: CU-04 en la misma transacción.
         nuevo_saldo = saldos.aplicar(session, cuenta.id, moneda, saldos.impacto(tipo, valor))
-        auditar(
-            session,
-            accion="MOVIMIENTO_CREADO",
-            entidad=ENTIDAD,
-            entidad_id=mov.id,
-            usuario_id=usuario_id,
-            ahora=ahora,
-            ip=ip,
-            detalle={"estado": tipo},
-        )
+        if auditar_alta:
+            auditar(
+                session,
+                accion="MOVIMIENTO_CREADO",
+                entidad=ENTIDAD,
+                entidad_id=mov.id,
+                usuario_id=usuario_id,
+                ahora=ahora,
+                ip=ip,
+                detalle={"estado": tipo},
+            )
         if commit:
             session.commit()
     except SQLAlchemyError as e:

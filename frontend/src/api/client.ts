@@ -301,6 +301,65 @@ export const finanzas = {
   exportar: (filtros: FiltrosHistorico) => descargar(`/movimientos/exportar${query(filtros)}`),
 }
 
+// ---- Importación (CU-19)
+export interface FilaImport {
+  numero: number
+  estado: 'VALIDA' | 'DUPLICADO' | 'ERROR'
+  fecha: string | null
+  tipo: TipoMovimiento | null
+  monto: string | null
+  moneda: Moneda | null
+  descripcion: string | null
+  cuenta_alias: string | null
+  categoria_nombre: string | null
+  errores: string[]
+  avisos: string[]
+}
+
+export interface VistaImport {
+  columnas: Record<string, string>
+  total: number
+  validas: number
+  con_error: number
+  duplicadas: number
+  filas: FilaImport[]
+}
+
+/** POST multipart autenticado (con un reintento si el access token venció). */
+async function subirArchivo<T>(path: string, form: () => FormData): Promise<T> {
+  const enviar = () =>
+    fetch(`/api${path}`, {
+      method: 'POST',
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      credentials: 'same-origin',
+      body: form(),
+    })
+  let res = await enviar()
+  if (res.status === 401 && (await refreshSession())) res = await enviar()
+  const data: unknown = await res.json().catch(() => null)
+  if (!res.ok) throw new ApiError(res.status, data as ApiErrorBody | null)
+  return data as T
+}
+
+function formImport(archivo: File, cuentaId?: string, filas?: number[]): FormData {
+  const f = new FormData()
+  f.append('archivo', archivo)
+  if (cuentaId) f.append('cuenta_id', cuentaId)
+  if (filas) f.append('filas', filas.join(','))
+  return f
+}
+
+export const importacion = {
+  previsualizar: (archivo: File, cuentaId?: string) =>
+    subirArchivo<VistaImport>('/movimientos/importar/previsualizar', () => formImport(archivo, cuentaId)),
+  importar: (archivo: File, filas: number[], cuentaId?: string) =>
+    subirArchivo<{ mensaje: string; lote: string; cantidad: number }>('/movimientos/importar', () =>
+      formImport(archivo, cuentaId, filas),
+    ),
+  deshacer: (lote: string) => apiAuth<{ mensaje: string }>(`/importaciones/${lote}`, { method: 'DELETE' }),
+  plantilla: () => descargar('/movimientos/plantilla'),
+}
+
 /** Descarga autenticada (CSV): baja el archivo con el token y lo entrega al navegador. */
 async function descargar(path: string): Promise<void> {
   const pedir = () =>

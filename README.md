@@ -43,5 +43,8 @@ scripts/    dev.ps1, test.ps1 (y scripts de servidor en fases siguientes)
 docs/       plan, ADRs y especificación del TP
 ```
 
+## Importar movimientos
+Desde **Movimientos → Importar** se puede subir un CSV o un Excel (.xlsx) con al menos las columnas *Fecha* y *Monto* (o *Débito*/*Crédito*). Hay una plantilla de ejemplo en el mismo panel, y el archivo de *Exportar CSV* se puede volver a importar. Cada importación se puede deshacer completa.
+
 ## Datos
 Nunca se commitean datos financieros reales. Los tests y la demo usan datos sintéticos.

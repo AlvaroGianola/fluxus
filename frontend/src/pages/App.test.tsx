@@ -231,3 +231,70 @@ describe('Configuración (CU-17 / CU-18 / cuentas)', () => {
     expect(JSON.parse(String(llamada?.[1]?.body))).toMatchObject({ alias: 'Ahorro', moneda: 'USD', tipo: 'CAJA_AHORRO' })
   })
 })
+
+describe('Importar movimientos (CU-19)', () => {
+  const VISTA = {
+    columnas: { fecha: 'Fecha', descripcion: 'Descripción', monto: 'Monto' },
+    total: 3,
+    validas: 1,
+    con_error: 1,
+    duplicadas: 1,
+    filas: [
+      { numero: 2, estado: 'VALIDA', fecha: '2026-11-05', tipo: 'GASTO', monto: '1234.56', moneda: 'ARS', descripcion: 'Supermercado', cuenta_alias: 'Caja', categoria_nombre: 'Otros', errores: [], avisos: [] },
+      { numero: 3, estado: 'DUPLICADO', fecha: '2026-11-06', tipo: 'INGRESO', monto: '100.00', moneda: 'ARS', descripcion: 'Sueldo', cuenta_alias: 'Caja', categoria_nombre: null, errores: [], avisos: ['Ya existe un movimiento igual en la cuenta.'] },
+      { numero: 4, estado: 'ERROR', fecha: null, tipo: null, monto: null, moneda: 'ARS', descripcion: 'Mala', cuenta_alias: 'Caja', categoria_nombre: null, errores: ['Fecha inválida: «32/13/2026».'], avisos: [] },
+    ],
+  }
+
+  it('vista previa, selección por defecto e importación con opción de deshacer', async () => {
+    const fetchMock = mockApi({
+      ...CON_SESION,
+      'POST /movimientos/importar/previsualizar': { status: 200, body: VISTA },
+      'POST /movimientos/importar': {
+        status: 201,
+        body: { mensaje: 'Se importaron 2 movimientos. Los saldos ya están actualizados.', lote: 'L1', cantidad: 2 },
+      },
+      'DELETE /importaciones/L1': { status: 200, body: { mensaje: 'Se deshizo la importación.' } },
+    })
+    renderApp('/movimientos')
+    fireEvent.click(await screen.findByRole('button', { name: 'Importar' }))
+    const panel = await screen.findByRole('dialog', { name: 'Importar movimientos' })
+    const archivo = new File(['Fecha;Monto\n05/11/2026;-1\n'], 'extracto.csv', { type: 'text/csv' })
+    fireEvent.change(within(panel).getByLabelText('Archivo a importar'), { target: { files: [archivo] } })
+    expect(within(panel).getByText('extracto.csv')).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Ver vista previa' }))
+
+    // Válidas tildadas; duplicados destildados; errores deshabilitados.
+    expect(await within(panel).findByText('Supermercado')).toBeInTheDocument()
+    expect(within(panel).getByLabelText('Elegir fila 2')).toBeChecked()
+    expect(within(panel).getByLabelText('Elegir fila 3')).not.toBeChecked()
+    expect(within(panel).getByLabelText('Elegir fila 4')).toBeDisabled()
+    expect(within(panel).getByText('Fecha inválida: «32/13/2026».')).toBeInTheDocument()
+
+    fireEvent.click(within(panel).getByLabelText('Elegir fila 3'))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Importar 2 movimientos' }))
+    expect(await within(panel).findByText(/Se importaron 2 movimientos/)).toBeInTheDocument()
+
+    const llamada = fetchMock.mock.calls.find(([u]) => u === '/api/movimientos/importar')
+    const form = llamada?.[1]?.body as FormData
+    expect(form.get('filas')).toBe('2,3')
+    expect(form.get('cuenta_id')).toBe('c1')
+    expect((form.get('archivo') as File).name).toBe('extracto.csv')
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Deshacer importación' }))
+    expect(await within(panel).findByText('Se deshizo la importación.')).toBeInTheDocument()
+  })
+
+  it('muestra el error del archivo (columnas faltantes)', async () => {
+    const msg = 'No encontramos las columnas obligatorias: Fecha y Monto (o Débito/Crédito).'
+    mockApi({ ...CON_SESION, 'POST /movimientos/importar/previsualizar': { status: 422, body: { mensaje: msg } } })
+    renderApp('/movimientos')
+    fireEvent.click(await screen.findByRole('button', { name: 'Importar' }))
+    const panel = await screen.findByRole('dialog', { name: 'Importar movimientos' })
+    fireEvent.change(within(panel).getByLabelText('Archivo a importar'), {
+      target: { files: [new File(['x'], 'malo.csv')] },
+    })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Ver vista previa' }))
+    expect(await within(panel).findByText(msg)).toBeInTheDocument()
+  })
+})

@@ -186,6 +186,15 @@ td.derecha, th.derecha { text-align: right; }
 .drawer-cabecera { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--borde); display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
 .drawer-cabecera p { color: var(--texto-2); font-size: 0.85rem; margin-top: 0.15rem; }
 .drawer-cuerpo { padding: 1.5rem; overflow-y: auto; flex: 1; }
+.drawer.ancho { width: min(920px, 100%); }
+.zona-archivo { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 1.75rem 1rem; border: 2px dashed var(--borde-fuerte); border-radius: 18px; background: var(--superficie-2); text-align: center; cursor: pointer; color: var(--texto-2); }
+.zona-archivo:hover, .zona-archivo.activa { border-color: #a5b4fc; background: #f5f6ff; }
+.zona-archivo input { display: none; }
+.fila-error td { background: #fff7f8; }
+.fila-duplicada td { background: #fffcf0; }
+.nota-fila { display: block; font-size: 0.75rem; font-weight: 400; margin-top: 0.15rem; }
+.nota-fila.error { color: var(--peligro); }
+.nota-fila.aviso { color: var(--alerta); }
 
 /* ---------- layout de la app ---------- */
 .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }

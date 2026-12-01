@@ -100,11 +100,14 @@ export function Drawer({
   descripcion,
   onCerrar,
   children,
+  ancho,
 }: {
   titulo: string
   descripcion?: string
   onCerrar: () => void
   children: ReactNode
+  /** panel más ancho (para tablas, p. ej. la vista previa de una importación) */
+  ancho?: boolean
 }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()
@@ -114,7 +117,7 @@ export function Drawer({
 
   return (
     <div className="drawer-fondo" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={titulo}>
+      <aside className={`drawer ${ancho ? 'ancho' : ''}`} role="dialog" aria-modal="true" aria-label={titulo}>
         <header className="drawer-cabecera">
           <div>
             <h2>{titulo}</h2>

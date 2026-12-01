@@ -12,7 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.models import Auditoria
 
-CLAVES_PERMITIDAS = frozenset({"motivo", "intentos", "rol", "estado", "familia", "reenvio"})
+CLAVES_PERMITIDAS = frozenset(
+    {"motivo", "intentos", "rol", "estado", "familia", "reenvio", "cantidad"}
+)
 
 
 def sanitizar(detalle: dict[str, Any] | None) -> dict[str, Any] | None:

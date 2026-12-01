@@ -17,7 +17,7 @@ export function mockApi(rutas: Record<string, Ruta | Manejador>) {
     const clave = `${init?.method ?? 'GET'} ${url.replace(/^\/api/, '')}`
     // Primero la URL exacta (con query string) y si no, la ruta sin query.
     const def = rutas[clave] ?? rutas[clave.split('?')[0]]
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body
     const r: Ruta = typeof def === 'function' ? def(body) : (def ?? { status: 401, body: {} })
     return new Response(r.status === 204 ? null : JSON.stringify(r.body ?? {}), {
       status: r.status,

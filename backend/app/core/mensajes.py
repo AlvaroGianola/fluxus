@@ -151,3 +151,27 @@ OTP_REENVIADO = "Te enviamos un nuevo código (vence en 10 minutos)."
 OTP_LIMITE_REENVIOS = (
     "Alcanzaste el límite de reenvíos para este inicio de sesión. Volvé a ingresar tus datos."
 )
+
+# CU-19 (agregado) — Importar movimientos
+IMPORTAR_ARCHIVO_VACIO = "El archivo está vacío o no tiene filas de datos debajo del encabezado."
+IMPORTAR_ARCHIVO_GRANDE = "El archivo supera el tamaño máximo de 2 MB."
+IMPORTAR_DEMASIADAS_FILAS = "El archivo tiene más de 5.000 filas. Dividilo en partes más chicas."
+IMPORTAR_FORMATO_NO_SOPORTADO = (
+    "Formato no soportado. Subí un archivo .csv o .xlsx (los .xls viejos se pueden guardar "
+    "como .xlsx desde Excel)."
+)
+IMPORTAR_ARCHIVO_ILEGIBLE = "No pudimos leer el archivo. Verificá que sea un CSV o un Excel válido."
+IMPORTAR_COLUMNAS_FALTANTES = (
+    "No encontramos las columnas obligatorias: Fecha y Monto (o Débito/Crédito). Descargá la "
+    "plantilla de ejemplo."
+)
+IMPORTAR_FALTA_CUENTA = "Elegí la cuenta de destino o agregá una columna «Cuenta» al archivo."
+IMPORTAR_SIN_FILAS = "No elegiste ninguna fila para importar."
+IMPORTAR_FILA_INEXISTENTE = "La fila {} no está en el archivo."
+IMPORTAR_FILA_CON_ERRORES = "La fila {} tiene errores: {}"
+IMPORTAR_NADA = "No se importó ningún movimiento."
+IMPORTAR_OK = "Se importaron {} movimientos. Los saldos ya están actualizados."
+IMPORTAR_LOTE_NO_ENCONTRADO = "La importación no existe o ya fue deshecha."
+IMPORTAR_DESHECHA = (
+    "Se deshizo la importación: se eliminaron {} movimientos y se recalcularon los saldos."
+)

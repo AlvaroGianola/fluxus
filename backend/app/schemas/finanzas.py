@@ -178,3 +178,39 @@ class BalanceCuentaOut(BaseModel):
 class BalanceOut(BaseModel):
     por_moneda: list[SaldoOut]
     por_cuenta: list[BalanceCuentaOut]
+
+
+# ------------------------------------------------------------------ importación (CU-19)
+class FilaImportOut(BaseModel):
+    numero: int
+    estado: str  # VALIDA | DUPLICADO | ERROR
+    fecha: date | None
+    tipo: str | None
+    monto: Decimal | None
+    moneda: str | None
+    descripcion: str | None
+    cuenta_alias: str | None
+    categoria_nombre: str | None
+    errores: list[str]
+    avisos: list[str]
+
+
+class VistaImportOut(BaseModel):
+    columnas: dict[str, str]
+    total: int
+    validas: int
+    con_error: int
+    duplicadas: int
+    filas: list[FilaImportOut]
+
+
+class ImportarOut(BaseModel):
+    mensaje: str
+    lote: uuid.UUID
+    cantidad: int
+
+
+class LoteOut(BaseModel):
+    lote: uuid.UUID
+    cantidad: int
+    creado: datetime

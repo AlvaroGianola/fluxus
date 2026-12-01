@@ -3,11 +3,13 @@
 _Última actualización: 30/11/2026 · Sesión 2 (Fases 0, 2, 3 y rediseño de UI)_
 
 ## Estado general
-**Último trabajo:** rediseño de la UI según los prototipos del PDF y casos de uso agregados (CU-16, CU-17, CU-18 y reenvío del código), con los tests en verde (ADR-0012). **Todavía no tiene commit:** se espera el OK del usuario.
+**Último trabajo:** CU-19, importación de movimientos desde CSV o Excel (ADR-0013), con los tests en verde. **Todavía no tiene commit:** se espera el OK del usuario.
+
+Antes: rediseño de la UI y CU-16, CU-17 y CU-18 (ADR-0012), en el commit `92aba35`, subido a `origin/main` con la CI de GitHub en verde.
 
 - Fase 0: terminada (commit `ade3125`).
 - Fase 2: terminada (commit `cffa99e`, en `origin/main`, CI de GitHub en verde).
-- Fase 3: terminada (commit `3ce751e`, todavía no subido a `origin`).
+- Fase 3: terminada (commit `3ce751e`, en `origin/main`).
 - **Parte visual de la Fase 7: adelantada** (ADR-0012). La Fase 7 queda reducida a las tarjetas prospectivas, el centro de alertas, el simulador y las pruebas E2E.
 - **Fase 1: diferida** por decisión del usuario. Se desarrolla e itera en local; el usuario se encarga más adelante del despliegue.
 - **Próxima:** Fase 4 (NLP: categorización automática, CU-05 · H0006–H0008). Hay que planificarla y esperar la aprobación.
@@ -56,6 +58,20 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 - **Verificación manual:**
   - Seed cargado y saldos de las 3 cuentas consistentes con sus movimientos.
   - En el navegador: login con el usuario sintético, totales correctos, histórico con filtros combinados, edición de un monto con el balance recalculado (+$100 reflejado en Visa y en el total).
+
+### Sesión 2 — CU-19 Importar movimientos (ADR-0013)
+- **Botón "Importar" en Movimientos:** abre un panel en tres pasos: archivo y cuenta, vista previa con selección (válidas tildadas, duplicados destildados, errores deshabilitados) y resultado con "Deshacer importación".
+- **Backend:**
+  - `lectura_archivos.py`: CSV con separador y codificación detectados solos; XLSX con openpyxl en solo lectura y protección contra zip bombs; límites de 2 MB y 5.000 filas.
+  - `importacion.py`: detecta columnas por sinónimos (incluye Débito/Crédito); interpreta montos y fechas en estilo argentino y de Excel; valida cada fila, detecta duplicados, importa todo o nada como un lote y permite deshacerlo.
+  - **Endpoints:** `/movimientos/importar/previsualizar`, `/movimientos/importar`, `/movimientos/plantilla`, `GET /importaciones` y `DELETE /importaciones/{lote}`.
+- **Tests:**
+  - Backend: 227 (53 de importación). Cubren la lectura de montos y fechas, CSV con `;` o `,`, Latin-1, débito/crédito, XLSX nativo, errores por fila, duplicados, archivos inválidos, límites, cuentas ajenas, atomicidad, deshacer, ida y vuelta con "Exportar CSV", la plantilla y la auditoría sin datos.
+  - Frontend: 40.
+- **Verificación en el stack real:** un CSV sintético estilo banco detectó bien las columnas (Rubro → Categoría), un duplicado y un error.
+  - Al importar 3 filas, el saldo subió exactamente +69.450.
+  - Al deshacer volvió a 3.047.153.
+  - La auditoría quedó solo con `{"cantidad": 3}`.
 
 ### Sesión 2 — Rediseño de UI y casos agregados (ADR-0012)
 - **Pedido del usuario:** la UI no respetaba los prototipos del PDF. Además autorizó agregar "Olvidé mi contraseña" y los casos de uso que hicieran falta, y revisar las decisiones.
@@ -136,7 +152,7 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
   - `test/utils.tsx`: el mock admite query string y agrega datos de sesión de ejemplo.
 
 ## Pendiente para el siguiente paso
-1. **Commit del rediseño y push** de las Fases 3 y UI, si el usuario lo aprueba.
+1. **Commit de CU-19 y push**, si el usuario lo aprueba.
 2. **Fase 4 (NLP, CU-05 · H0006–H0008):**
    - Leer CU-05 y las Tablas 6 y 7 (ReglaCategorizacion y CategorizacionAutomatica).
    - Plan: dataset sintético, TF-IDF + regresión logística, reglas con prioridad, respaldo en "Otros", reclasificación manual e importación del CSV etiquetado.
@@ -167,6 +183,9 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 | U-4 | Solo tema claro; gráficos en SVG propio; Inter servida desde la app; íconos lucide |
 | U-5 | CSV con `;`, coma decimal y BOM, con protección contra inyección de fórmulas |
 | U-6 | Restablecer la contraseña activa una cuenta pendiente; cambiarla cierra las otras sesiones |
+| I-1 | CU-19: importación en dos pasos sin estado, todo o nada, como un lote que se puede deshacer (ADR-0013) |
+| I-2 | Duplicados destildados por defecto; categoría desconocida → "Otros"; `10,555` se interpreta como miles |
+| I-3 | Solo .csv y .xlsx; 2 MB y 5.000 filas; sin fórmulas ni macros; auditoría solo con la cantidad |
 
 ## Errores conocidos / notas
 - **Docker Desktop está instalado por usuario** (`%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`). Una terminal vieja puede no encontrar `docker`.
