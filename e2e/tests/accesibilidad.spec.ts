@@ -16,7 +16,7 @@ async function violacionesGraves(page: Page, ruta: string): Promise<string[]> {
 
 test('páginas públicas sin violaciones serias', async ({ page }) => {
   const graves: string[] = []
-  for (const ruta of ['/login', '/registro', '/recuperar']) graves.push(...(await violacionesGraves(page, ruta)))
+  for (const ruta of ['/login', '/registro', '/recuperar', '/terminos', '/privacidad']) graves.push(...(await violacionesGraves(page, ruta)))
   expect(graves).toEqual([])
 })
 
@@ -24,7 +24,7 @@ test('páginas con sesión sin violaciones serias', async ({ conSesion: page, ap
   const { cuenta } = await api.crearCuenta('Banco a11y', '0')
   await api.importarCsv('historia.csv', historiaCsv(3), cuenta.id)
   const graves: string[] = []
-  for (const ruta of ['/', '/movimientos', '/simulador', '/alertas', '/configuracion']) {
+  for (const ruta of ['/', '/movimientos', '/simulador', '/alertas', '/configuracion', '/configuracion?tab=privacidad']) {
     graves.push(...(await violacionesGraves(page, ruta)))
   }
   expect(graves).toEqual([])

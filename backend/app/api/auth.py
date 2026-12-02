@@ -105,6 +105,7 @@ def registro(
         email=datos.email,
         password=datos.password,
         password_confirmacion=datos.password_confirmacion,
+        acepta_terminos=datos.acepta_terminos,
         ahora=clock.now(),
         mailer=mailer,
         ip=_ip(request),

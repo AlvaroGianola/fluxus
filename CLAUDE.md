@@ -6,7 +6,7 @@ Claude Code lee este archivo automáticamente al abrir el repo. Antes de hacer c
 3. Si hace falta el detalle funcional, consultá `docs/especificacion/` (el PDF del TP: casos de uso CU-01 a CU-15, historias H0001 a H0021 y el diccionario de datos con las tablas 1 a 15).
 
 ## Qué es Fluxus
-Una app web de finanzas personales: carga de movimientos, categorización automática de gastos (NLP), proyección del saldo de cierre de mes, alertas de quiebre de caja y un simulador what-if que recomienda el escenario con mayor saldo mínimo proyectado. La usa el autor y va a su portfolio; no es comercial. Se autohostea: Oracle Cloud Always Free y/o la PC del autor (Windows + Docker Desktop/WSL2).
+Una app web de finanzas personales: carga de movimientos, categorización automática de gastos (NLP), proyección del saldo de cierre de mes, alertas de quiebre de caja y un simulador what-if que recomienda el escenario con mayor saldo mínimo proyectado. Desde el 02/12/2026 es un **MVP multiusuario** (ADR-0018): cualquier persona puede registrarse y la app tiene que aislar y proteger los datos de cada usuario. No es comercial y también va al portfolio del autor. Se autohostea: Oracle Cloud Always Free y/o la PC del autor (Windows + Docker Desktop/WSL2).
 
 ## Reglas de trabajo (obligatorias)
 1. **Planificar antes de codear.** Para cada fase o cambio no trivial: analizar el estado, proponer un plan (archivos a crear o modificar, riesgos) y **detenerse a esperar la aprobación** del usuario.
@@ -30,7 +30,7 @@ Una app web de finanzas personales: carga de movimientos, categorización autom�
 - Scripts: PowerShell para Windows (`scripts/*.ps1`) y bash para el servidor (`scripts/*.sh`).
 - Finales de línea LF (`.gitattributes`).
 - Secretos solo en `.env`, que no se commitea; mantener `.env.example` al día.
-- Datos financieros reales del usuario: nunca en el repo, en logs ni en fixtures. Para pruebas y para el demo, usar datos sintéticos.
+- Datos financieros reales (del autor o de cualquier usuario): nunca en el repo, en logs ni en fixtures. Para pruebas y para el demo, usar datos sintéticos.
 
 ## Seguridad mínima no negociable
 Contraseñas con hash salado (argon2 o bcrypt) · OTP hasheado, de 6 dígitos, con vencimiento a los 10 minutos · bloqueo de 15 minutos tras 5 intentos fallidos · JWT de corta duración + refresh en cookie httpOnly · rate limiting · chequeo de propiedad en cada recurso · auditoría sin datos sensibles · no se almacenan datos de tarjeta (RF-03).

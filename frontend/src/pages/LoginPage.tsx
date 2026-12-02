@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Lock, Mail } from 'lucide-react'
 import { ApiError, auth, mensajeDeError } from '../api/client.ts'
@@ -12,7 +12,7 @@ type Msg = { tipo: TipoAviso; texto: string } | null
 
 /** CU-13: credenciales → código de 6 dígitos por correo → sesión. */
 export default function LoginPage() {
-  const { usuario, iniciarSesion } = useAuth()
+  const { usuario, iniciarSesion, aviso, consumirAviso } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const estado = location.state as { desde?: string; mensaje?: string } | null
@@ -24,6 +24,13 @@ export default function LoginPage() {
   const [codigo, setCodigo] = useState('')
   const [msg, setMsg] = useState<Msg>(estado?.mensaje ? { tipo: 'ok', texto: estado.mensaje } : null)
   const [enviando, setEnviando] = useState(false)
+
+  // Mensaje de una sesión terminada (p. ej. tras eliminar la cuenta, CU-15 paso 12).
+  useEffect(() => {
+    if (!aviso) return
+    setMsg({ tipo: 'ok', texto: aviso })
+    consumirAviso()
+  }, [aviso, consumirAviso])
 
   if (usuario && paso.kind === 'credenciales') return <Navigate to={destino} replace />
 

@@ -2,7 +2,7 @@
 
 App web de finanzas personales: carga de movimientos, categorización automática de gastos (NLP), proyección del saldo de cierre de mes, alertas de quiebre de caja y un simulador what-if.
 
-Proyecto personal y de portfolio, autohosteado (Oracle Cloud Always Free y/o una PC con Docker). Ver [`docs/PLAN.md`](docs/PLAN.md) y [`ESTADO_PROYECTO.md`](ESTADO_PROYECTO.md).
+MVP multiusuario y no comercial (ADR-0018), también de portfolio, autohosteado (Oracle Cloud Always Free y/o una PC con Docker). Ver [`docs/PLAN.md`](docs/PLAN.md) y [`ESTADO_PROYECTO.md`](ESTADO_PROYECTO.md).
 
 ## Stack
 - **Backend:** Python 3.12 · FastAPI · SQLAlchemy 2 · Alembic · Pydantic v2 · uv
@@ -61,4 +61,11 @@ docs/       plan, ADRs y especificación del TP
 Desde **Movimientos → Importar** se puede subir un CSV o un Excel (.xlsx) con al menos las columnas *Fecha* y *Monto* (o *Débito*/*Crédito*). Hay una plantilla de ejemplo en el mismo panel, y el archivo de *Exportar CSV* se puede volver a importar. Cada importación se puede deshacer completa.
 
 ## Datos
-Nunca se commitean datos financieros reales. Los tests y la demo usan datos sintéticos.
+Nunca se commitean datos financieros reales (del autor ni de ningún usuario). Los tests y la demo usan datos sintéticos.
+
+## Privacidad y cuentas
+- **Registro:** exige aceptar los términos y la política de privacidad (`/terminos`, `/privacidad`). Los textos son una base que el responsable del sitio tiene que revisar antes de publicar (`frontend/src/legal/textos.ts`). Si cambian, hay que subir `TERMINOS_VERSION` ahí y en `backend/app/core/legal.py`.
+- **Configuración → Privacidad:**
+  - Descargar todos los datos en JSON.
+  - Eliminar la cuenta (CU-15): contraseña y código por correo. El borrado es definitivo y la auditoría queda anónima.
+- **Cuentas sin activar:** se borran solas a los 7 días.

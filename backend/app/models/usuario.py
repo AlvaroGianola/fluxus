@@ -7,6 +7,7 @@ from enum import StrEnum
 from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, Uuid, true
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.legal import TERMINOS_VERSION
 from app.db import Base
 
 
@@ -52,3 +53,14 @@ class Usuario(Base):
     rol: Mapped[str] = mapped_column(String(20), default=Rol.USUARIO.value)
     # Fase 5 (ADR-0015): recibir por correo las alertas ALTA y CRITICA.
     alertas_correo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Fase 8 (ADR-0018): bloqueo propio de la baja (CU-15 A2), separado del login.
+    baja_intentos: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    baja_bloqueada_hasta: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Versión de términos y privacidad aceptada (NULL: cuenta anterior a la Fase 8).
+    terminos_version: Mapped[str | None] = mapped_column(String(20))
+    terminos_aceptados_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def terminos_pendientes(self) -> bool:
+        """True si no aceptó la versión vigente de términos y privacidad (Fase 8)."""
+        return self.terminos_version != TERMINOS_VERSION

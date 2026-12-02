@@ -19,6 +19,8 @@ LIMITE_REENVIO_OTP = "5/minute"
 LIMITE_RECUPERAR = "5/hour"
 LIMITE_CAMBIO_PASSWORD = "5/minute"
 LIMITE_IMPORTAR = "20/hour"  # previsualizar + confirmar cuentan por separado
+LIMITE_BAJA = "10/minute"  # CU-15: solicitar, confirmar y reenviar
+LIMITE_EXPORTAR = "10/hour"  # exportación completa de los datos del usuario
 
 limiter = Limiter(key_func=get_remote_address, enabled=get_settings().rate_limit_enabled)
 

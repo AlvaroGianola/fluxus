@@ -1,11 +1,11 @@
 # ESTADO_PROYECTO.md — Fluxus
 
-_Última actualización: 01/12/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19, Fases 4, 5, 6 y 7)_
+_Última actualización: 02/12/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19, Fases 4 a 8)_
 
 ## Estado general
-**Último trabajo:** Fase 7: pruebas E2E con Playwright en un stack aislado, diálogo de confirmación propio, renovación de sesión entre pestañas y H0018 medido (CU-08 · H0017, H0018, ADR-0017). Tests en verde: backend 347, frontend 66 y E2E 12. **Todavía no tiene commit:** se espera el OK del usuario.
+**Último trabajo:** Fase 8: **el alcance pasa a un MVP multiusuario** (ADR-0018). CU-15 (eliminar la cuenta con contraseña y código), términos y privacidad versionados, exportación completa de los datos, purga de cuentas sin activar y barrido de aislamiento entre usuarios. Tests en verde: backend 373, frontend 75 y E2E 14. Con commit en `main` (sin push).
 
-Antes: Fase 6 (`074b9a2`, en `origin/main`); Fase 5 (`b3e7115`, en `origin/main`); Fase 4 (`17ca440`, en `origin/main`, CI en verde); CU-19, importación desde CSV o Excel (`60c7d96`); rediseño de la UI y CU-16, CU-17 y CU-18 (`92aba35`).
+Antes: Fase 7 (`8b787b9`, en `origin/main`); Fase 6 (`074b9a2`, en `origin/main`); Fase 5 (`b3e7115`, en `origin/main`); Fase 4 (`17ca440`, en `origin/main`, CI en verde); CU-19, importación desde CSV o Excel (`60c7d96`); rediseño de la UI y CU-16, CU-17 y CU-18 (`92aba35`).
 
 - Fase 0: terminada (commit `ade3125`).
 - Fase 2: terminada (commit `cffa99e`, en `origin/main`, CI de GitHub en verde).
@@ -15,8 +15,9 @@ Antes: Fase 6 (`074b9a2`, en `origin/main`); Fase 5 (`b3e7115`, en `origin/main`
 - **Fase 4:** terminada (`17ca440`).
 - **Fase 5:** terminada (`b3e7115`).
 - **Fase 6:** terminada (`074b9a2`).
-- **Fase 7:** terminada (sin commit todavía).
-- **Próxima:** Fase 8 (CU-15, baja de cuenta, y modo demo) o Fase 1 (despliegue). Hay que planificarla y esperar la aprobación.
+- **Fase 7:** terminada (`8b787b9`).
+- **Fase 8:** terminada (commit en `main`, sin push).
+- **Próxima:** Fase 9, operación multiusuario (cuotas, rol `ADMIN`, IP real detrás del proxy y prueba de carga). Hay que planificarla en detalle y esperar la aprobación. Después: Fase 10 (despliegue, reúne la Fase 1) y Fase 11 (demo opcional).
 
 Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP está en `docs/especificacion/` y queda ignorado por git porque tiene datos personales. El texto extraído para consultarlo se puede regenerar con pypdf en un contenedor; ver la sección de notas.
 
@@ -62,6 +63,37 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 - **Verificación manual:**
   - Seed cargado y saldos de las 3 cuentas consistentes con sus movimientos.
   - En el navegador: login con el usuario sintético, totales correctos, histórico con filtros combinados, edición de un monto con el balance recalculado (+$100 reflejado en Visa y en el total).
+
+### Sesión 2 — Fase 8: MVP multiusuario, cuenta y privacidad (CU-15, ADR-0018)
+- **Cambio de alcance (02/12/2026, decisión del usuario):** Fluxus pasa a ser un **MVP multiusuario**.
+  - Se actualizaron `CLAUDE.md`, `docs/PLAN.md` (v1.2: fases 8 a 11, riesgos R10 a R12) y `README.md`.
+  - El ADR-0009 (D9, cuenta demo compartida) queda reemplazado en parte: la demo pasa a ser opcional y por visitante (Fase 11).
+- **CU-15, eliminar usuario** (`services/baja.py`, endpoints `POST /api/me/baja`, `/me/baja/confirmar` y `/me/baja/reenviar`):
+  - Contraseña actual y después un código de 6 dígitos por correo (con hash, 10 minutos).
+  - Bloqueo propio de 15 minutos tras 5 contraseñas incorrectas, que no bloquea el login.
+  - El código deja de servir a los 5 intentos. Si vence, se reenvía (hasta 3 veces).
+  - Si el correo falla (A6), la API devuelve el `desafio_id` para pedir el reenvío.
+  - Borrado físico en una transacción, con la auditoría anonimizada (sin `usuario_id`, `entidad_id` del usuario ni IP).
+  - Correo de despedida con el texto del TP. El email queda libre en el momento.
+  - El rol `DEMO` no puede eliminar la cuenta.
+- **Términos y privacidad:**
+  - Páginas públicas `/terminos` y `/privacidad`, con textos base en `frontend/src/legal/textos.ts`.
+  - El registro exige `acepta_terminos` y guarda la versión y la fecha.
+  - Las cuentas con una versión vieja ven un diálogo bloqueante (aceptar o salir; `POST /api/me/terminos`).
+  - La versión (`TERMINOS_VERSION`) está en `backend/app/core/legal.py` y en `frontend/src/legal/textos.ts`. Tienen que coincidir.
+- **Exportación completa:** `GET /api/me/exportar` devuelve un JSON con todos los datos del usuario, sin secretos. Se audita, tiene rate limit de 10 por hora y responde con `no-store`.
+- **Purga:** job del worker a las 03:45 que borra las cuentas sin activar con más de 7 días.
+- **Barrido de aislamiento** (`tests/test_aislamiento.py`): todas las rutas con id del esquema OpenAPI, llamadas por otro usuario, responden 404 y no tocan nada. Si se agrega una ruta nueva sin recurso de prueba, el test falla.
+- **Login:** los desafíos OTP ahora tienen `proposito` (`LOGIN` o `BAJA`). El login solo acepta los suyos y no invalida una baja en curso.
+- **Frontend:**
+  - Configuración tiene una pestaña nueva, **Privacidad**: descargar los datos y eliminar la cuenta (aviso del TP en el diálogo, contraseña y código).
+  - Checkbox de términos en el registro.
+  - Diálogo `AceptarTerminos` en el layout.
+- **Migración `0008`:** `codigo_otp.proposito` e `intentos`; `usuario.baja_intentos`, `baja_bloqueada_hasta`, `terminos_version` y `terminos_aceptados_en`.
+- **Tests:**
+  - Backend 373 (26 nuevos: `test_baja.py`, `test_privacidad.py` y `test_aislamiento.py`).
+  - Frontend 75 (9 nuevos).
+  - E2E 14 (nuevo `privacidad.spec.ts`; accesibilidad suma `/terminos`, `/privacidad` y la pestaña Privacidad).
 
 ### Sesión 2 — Fase 7: E2E, diálogo de confirmación y cierre del dashboard (CU-08 · H0017, H0018, ADR-0017)
 - **Entorno E2E aislado** (`compose.e2e.yml`, `scripts/e2e.ps1` y `scripts/e2e.sh`):
@@ -308,9 +340,10 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
   - `test/utils.tsx`: el mock admite query string y agrega datos de sesión de ejemplo.
 
 ## Pendiente para el siguiente paso
-1. **Commit de la Fase 7 y push**, si el usuario lo aprueba. Después, revisar que el job `e2e` del CI pase en GitHub Actions (no se pudo correr localmente).
-2. **Siguiente fase:** Fase 8 (CU-15, baja de cuenta y modo demo). Hay que planificarla y esperar la aprobación.
-3. **Fase 1 (diferida):** retomar el plan presentado en la sesión 2 cuando el usuario quiera desplegar.
+1. **Push de la Fase 8**, si el usuario lo aprueba (el commit ya está hecho). El job `e2e` del CI de la Fase 7 pasó en GitHub (lo confirmó el usuario).
+2. **Siguiente fase:** Fase 9, operación multiusuario. Hay que planificarla en detalle y esperar la aprobación. Valores por defecto ya acordados en el plan: cuotas de 20 cuentas, 50.000 movimientos, 200 reglas y 50 escenarios por usuario, y la variable `REGISTRO_ABIERTO` para cerrar el registro.
+3. **Antes de publicar (Fase 10):** el responsable revisa los textos legales (`frontend/src/legal/textos.ts`) y completa `CONTACTO_PRIVACIDAD`. La política ya menciona HTTPS y backups cifrados, que llegan con esa fase.
+4. **Fase 10 (despliegue, reúne la Fase 1):** retomar el plan de la Fase 1 presentado en la sesión 2.
 
 ## Decisiones técnicas tomadas
 | ID | Decisión |
@@ -357,12 +390,19 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 | E-2 | Datos de prueba: usuario sintético por test, correos leídos de mailpit, preparación por la API del propio contexto; sin endpoints de prueba |
 | E-3 | Solo en E2E: rate limit apagado y Postgres sin `fsync` (base descartable) |
 | E-4 | Confirmaciones con diálogo propio accesible; renovación de sesión serializada entre pestañas con Web Locks |
+| M-1 | Alcance: MVP multiusuario no comercial (ADR-0018); PLAN v1.2 con las fases 8 a 11; D9 reemplazada en parte (demo opcional por visitante) |
+| M-2 | CU-15: contraseña + código por correo (`codigo_otp.proposito = BAJA`), bloqueo propio que no afecta el login, borrado físico en una transacción y auditoría anonimizada |
+| M-3 | Términos y privacidad versionados (`TERMINOS_VERSION` en el backend y el frontend), exigidos en el registro y re-aceptados con un diálogo bloqueante |
+| M-4 | Exportación JSON completa (`/api/me/exportar`), purga de cuentas sin activar a los 7 días y barrido de aislamiento sobre el esquema OpenAPI |
 
 ## Errores conocidos / notas
 - **Docker Desktop está instalado por usuario** (`%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`). Una terminal vieja puede no encontrar `docker`.
 - **Texto del TP:** el PDF no tiene capa que el Read pueda mostrar sin poppler. Para consultarlo, se extrae a texto con `pypdf` en un contenedor `python:3.12-slim`, escribiendo en el scratchpad. Ese texto no se commitea.
 - **Renovación entre pestañas:** resuelta con Web Locks (Fase 7). En navegadores sin esa API, dos pestañas que renuevan en el mismo instante todavía pueden cerrar la sesión.
 - **Rate limit en memoria:** con más de una instancia de la API hay que moverlo a Redis o a Postgres.
+- **Renovación cortada por una navegación (encontrado en la Fase 8):** si el usuario recarga o cambia de página justo mientras se renueva la sesión, el servidor rota la cookie pero el navegador se queda con la vieja. En la carga siguiente, la detección de reúso cierra la sesión. La prueba responsive ahora espera al layout con sesión. En la app, conviene una ventana de gracia corta para el token recién rotado (evaluarlo en la Fase 9).
+- **`ruff` dentro del contenedor de la API (Fase 8):** después de las corridas E2E empezó a fallar con "Cannot allocate memory" al recorrer el código montado desde E:, aunque `ls` y pytest funcionaban. Ni reiniciar el contenedor lo arregló. Lo verifiqué copiando `app`, `tests`, `alembic` y `pyproject.toml` a `/tmp` dentro del contenedor y corriendo `ruff` ahí. Si persiste, probar reiniciando Docker Desktop.
+- **Versión de los términos en dos lugares** (`backend/app/core/legal.py` y `frontend/src/legal/textos.ts`): si no coinciden, aceptar los términos responde 409. Mantenerlas iguales a mano.
 - **Cuentas archivadas:** no aparecen en los balances (por eso se exige saldo cero) y siguen en el histórico.
 - **Histórico paginado por offset:** alcanza para un usuario. Si el volumen crece, conviene pasar a paginado por keyset.
 - **Advertencia de deprecación de Starlette** sobre `httpx` en el TestClient: no afecta a los tests.

@@ -28,6 +28,8 @@ export interface Usuario {
   rol: string
   ultimo_login: string | null
   alertas_correo?: boolean
+  /** Fase 8: falta aceptar la versión vigente de términos y privacidad */
+  terminos_pendientes?: boolean
 }
 
 export interface Sesion {
@@ -139,6 +141,7 @@ export const auth = {
     email: string
     password: string
     password_confirmacion: string
+    acepta_terminos: boolean
   }) => apiPost<{ mensaje: string; correo_enviado: boolean }>('/auth/registro', datos),
   reenviar: (email: string) => apiPost<{ mensaje: string }>('/auth/registro/reenviar', { email }),
   activar: (token: string) => apiPost<{ mensaje: string }>('/auth/activar', { token }),
@@ -160,6 +163,16 @@ export const auth = {
     }),
   actualizarPerfil: (cambios: { nombre?: string; alertas_correo?: boolean }) =>
     apiAuth<{ mensaje: string; usuario: Usuario }>('/me', { method: 'PATCH', body: cambios }),
+  aceptarTerminos: (version: string) =>
+    apiAuth<{ mensaje: string; usuario: Usuario }>('/me/terminos', { method: 'POST', body: { version } }),
+  exportarDatos: () => descargar('/me/exportar', 'fluxus-datos.json'),
+  // CU-15: eliminar la cuenta (contraseña + código por correo)
+  solicitarBaja: (password: string) =>
+    apiAuth<{ mensaje: string; desafio_id: string }>('/me/baja', { method: 'POST', body: { password } }),
+  reenviarCodigoBaja: (desafio_id: string) =>
+    apiAuth<{ mensaje: string }>('/me/baja/reenviar', { method: 'POST', body: { desafio_id } }),
+  confirmarBaja: (desafio_id: string, codigo: string) =>
+    apiAuth<{ mensaje: string }>('/me/baja/confirmar', { method: 'POST', body: { desafio_id, codigo } }),
 }
 
 // ---- Salud
@@ -675,8 +688,8 @@ export const simulador = {
   },
 }
 
-/** Descarga autenticada (CSV): baja el archivo con el token y lo entrega al navegador. */
-async function descargar(path: string): Promise<void> {
+/** Descarga autenticada (CSV o JSON): baja el archivo con el token y lo entrega al navegador. */
+async function descargar(path: string, porDefecto = 'movimientos.csv'): Promise<void> {
   const pedir = () =>
     fetch(`/api${path}`, {
       headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
@@ -686,7 +699,7 @@ async function descargar(path: string): Promise<void> {
   if (res.status === 401 && (await refreshSession())) res = await pedir()
   if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))
   const nombre =
-    /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'movimientos.csv'
+    /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? porDefecto
   const url = URL.createObjectURL(await res.blob())
   const a = document.createElement('a')
   a.href = url

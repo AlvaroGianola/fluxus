@@ -158,6 +158,7 @@ class Flujo:
             "email": email,
             "password": password,
             "password_confirmacion": password,
+            "acepta_terminos": True,
             **extra,
         }
         return self.client.post("/api/auth/registro", json=datos)

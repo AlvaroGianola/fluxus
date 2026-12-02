@@ -245,3 +245,47 @@ COMPARACION_VACIA = "Todavía no tenés escenarios para comparar. Simulá un gas
 COMPARACION_RECOMENDADO = (  # H0015
     "Te recomendamos «{}»: es el escenario con mayor saldo mínimo proyectado ($ {})."
 )
+
+# CU-15 — Eliminar Usuario
+BAJA_AVISO = (  # CU-15 paso 3
+    "Esta acción eliminará permanentemente su cuenta y todos sus datos financieros. Esta "
+    "operación es irreversible. ¿Desea continuar?"
+)
+BAJA_CODIGO_ENVIADO = (  # CU-15 paso 7
+    "Te enviamos un código de confirmación de 6 dígitos a tu correo (vence en 10 minutos)."
+)
+BAJA_PASSWORD_INCORRECTA = (  # CU-15 A2
+    "La contraseña ingresada es incorrecta. Por favor verifique e intente nuevamente."
+)
+BAJA_BLOQUEADA = (  # CU-15 A2, tras varios intentos
+    "El proceso de eliminación fue bloqueado por exceso de intentos fallidos. Intente "
+    "nuevamente en 15 minutos."
+)
+BAJA_CODIGO_INVALIDO = (  # CU-15 A3
+    "El código ingresado no es válido. Por favor verifique e intente nuevamente o solicite "
+    "un nuevo código."
+)
+BAJA_CODIGO_EXPIRADO = (  # CU-15 A4
+    "El código ha expirado. Se enviará un nuevo código a su correo electrónico."
+)
+BAJA_ERROR = (  # CU-15 A5
+    "No fue posible completar la eliminación de la cuenta. No se aplicaron cambios "
+    "parciales. Por favor intente nuevamente más tarde."
+)
+BAJA_ERROR_CORREO = (  # CU-15 A6
+    "No fue posible enviar el código de confirmación. Por favor verifique su correo o "
+    "solicite el reenvío."
+)
+BAJA_OK = (  # CU-15 paso 12
+    "Su cuenta ha sido eliminada exitosamente. Lamentamos que se vaya."
+)
+BAJA_CODIGO_REENVIADO = "Te enviamos un nuevo código de confirmación."
+BAJA_LIMITE_REENVIOS = "Alcanzaste el límite de reenvíos. Iniciá la eliminación nuevamente."
+BAJA_NO_DISPONIBLE_DEMO = "La cuenta de demostración no se puede eliminar."
+
+# Privacidad (Fase 8, agregado)
+TERMINOS_NO_ACEPTADOS = (
+    "Para crear la cuenta tenés que aceptar los términos y condiciones y la política de privacidad."
+)
+TERMINOS_VERSION_INVALIDA = "La versión de los términos no es la vigente. Recargá la página."
+TERMINOS_ACEPTADOS = "Gracias. Registramos que aceptaste los términos vigentes."

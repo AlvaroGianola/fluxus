@@ -45,3 +45,27 @@ def alerta(nombre: str, titulo: str, mensaje: str, enlace: str) -> tuple[str, st
         "Podés dejar de recibir estos correos desde Configuración > Seguridad.\n"
     )
     return asunto, texto
+
+
+def codigo_baja(nombre: str, codigo: str) -> tuple[str, str]:
+    asunto = "Fluxus: código para eliminar tu cuenta"
+    texto = (
+        f"Hola {nombre}:\n\n"
+        f"Tu código para confirmar la eliminación de tu cuenta es: {codigo}\n\n"
+        "Vence en 10 minutos. Al confirmarlo se borran tu cuenta y todos tus datos "
+        "financieros, y no se pueden recuperar.\n\n"
+        "Si no pediste eliminar tu cuenta, no compartas este código y cambiá tu contraseña "
+        "cuanto antes.\n"
+    )
+    return asunto, texto
+
+
+def baja_confirmada(nombre: str) -> tuple[str, str]:
+    asunto = "Fluxus: tu cuenta fue eliminada"
+    texto = (
+        f"Hola {nombre}:\n\n"
+        "Su cuenta ha sido eliminada exitosamente. Lamentamos que se vaya.\n\n"
+        "Borramos tu cuenta y todos tus datos financieros. Si querés volver, podés "
+        "registrarte de nuevo con este mismo correo cuando quieras.\n"
+    )
+    return asunto, texto

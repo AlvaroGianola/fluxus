@@ -5,7 +5,7 @@ import { mockApi, renderApp } from '../test/utils.tsx'
 const A1 =
   'Los datos ingresados no son válidos. Verifique el formato del correo y los requisitos de la contraseña.'
 
-function completar(datos: Partial<Record<string, string>> = {}) {
+function completar(datos: Partial<Record<string, string>> = {}, terminos = true) {
   const d = {
     nombre: 'Ana',
     email: 'ana@example.com',
@@ -19,6 +19,7 @@ function completar(datos: Partial<Record<string, string>> = {}) {
   fireEvent.change(screen.getByLabelText('Confirmación de contraseña'), {
     target: { value: d.confirmacion },
   })
+  if (terminos) fireEvent.click(screen.getByRole('checkbox', { name: /Acepto los términos/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 }
 
@@ -36,7 +37,7 @@ describe('RegistroPage (CU-12)', () => {
     completar()
     expect(await screen.findByText('Te enviamos un correo')).toBeInTheDocument()
     const llamada = fetchMock.mock.calls.find(([u]) => u === '/api/auth/registro')
-    expect(JSON.parse(String(llamada?.[1]?.body))).toMatchObject({ email: 'ana@example.com' })
+    expect(JSON.parse(String(llamada?.[1]?.body))).toMatchObject({ email: 'ana@example.com', acepta_terminos: true })
   })
 
   it('A1: valida localmente sin llamar a la API', async () => {
@@ -45,6 +46,15 @@ describe('RegistroPage (CU-12)', () => {
     completar({ password: 'debil', confirmacion: 'debil' })
     expect(await screen.findByText(A1)).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([u]) => u === '/api/auth/registro')).toBe(false)
+  })
+
+  it('Fase 8: sin aceptar los términos no llama a la API', async () => {
+    const fetchMock = mockApi({})
+    renderApp('/registro')
+    completar({}, false)
+    expect(await screen.findByText(/tenés que aceptar los términos/)).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([u]) => u === '/api/auth/registro')).toBe(false)
+    expect(screen.getByRole('link', { name: 'política de privacidad' })).toHaveAttribute('href', '/privacidad')
   })
 
   it('A1: contraseñas que no coinciden', async () => {

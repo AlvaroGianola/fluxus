@@ -9,6 +9,9 @@ test('sin scroll horizontal en las páginas principales', async ({ conSesion: pa
   await api.importarCsv('historia.csv', historiaCsv(3), cuenta.id)
   for (const ruta of PAGINAS) {
     await page.goto(ruta)
+    // El layout con sesión se monta cuando terminó la renovación de sesión: navegar antes
+    // cortaría ese pedido y la cookie rotada no llegaría al navegador.
+    await expect(page.locator('main.contenido')).toBeVisible()
     await expect(page.locator('.esqueleto')).toHaveCount(0)
     const { ancho, viewport } = await page.evaluate(() => ({
       ancho: document.documentElement.scrollWidth,

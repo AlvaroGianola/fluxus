@@ -39,15 +39,25 @@ class TokenVerificacion(Base):
     usuario: Mapped[Usuario] = relationship()
 
 
-class CodigoOtp(Base):
-    """Desafío de segundo factor (CU-13). El id es el `desafio_id` que ve el cliente.
+class PropositoOtp(StrEnum):
+    LOGIN = "LOGIN"  # CU-13
+    BAJA = "BAJA"  # CU-15: confirmar la eliminación de la cuenta
 
-    Si el código vence (A3) se regenera en la misma fila: el desafío no cambia.
+
+class CodigoOtp(Base):
+    """Código de 6 dígitos por correo. El id es el `desafio_id` que ve el cliente.
+
+    Si el código vence (CU-13 A3 / CU-15 A4) se regenera en la misma fila.
     """
 
     __tablename__ = "codigo_otp"
+    __table_args__ = (CheckConstraint("proposito IN ('LOGIN', 'BAJA')", name="proposito_valido"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    proposito: Mapped[str] = mapped_column(
+        String(10), default=PropositoOtp.LOGIN.value, server_default="LOGIN"
+    )
+    intentos: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     usuario_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("usuario.id", ondelete="CASCADE"), index=True
     )

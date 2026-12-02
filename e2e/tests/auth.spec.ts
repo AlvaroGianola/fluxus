@@ -10,6 +10,7 @@ test('registro, activación por correo, login con OTP y dashboard vacío (CU-12,
   await page.getByLabel('Correo electrónico').fill(u.email)
   await page.getByLabel('Contraseña', { exact: true }).fill(u.password)
   await page.getByLabel('Confirmación de contraseña').fill(u.password)
+  await page.getByRole('checkbox', { name: /Acepto los términos/ }).check()
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByRole('heading', { name: 'Revisá tu correo' })).toBeVisible()
 

@@ -5,7 +5,7 @@ Jobs actuales:
 - limpieza de tokens vencidos (diaria, 03:30),
 - proyección y alertas de todos los usuarios activos (diaria, 04:00; CU-06/CU-09),
 - métricas del modelo de proyección en su registro (al iniciar y los domingos; H0009/H0011).
-En la Fase 8 se agrega el reset de la demo.
+- purga de cuentas que nunca se activaron (diaria, 03:45; Fase 8, ADR-0018).
 """
 
 import logging
@@ -23,7 +23,7 @@ from app.db import get_engine
 from app.email.mailer import get_mailer
 from app.logging_config import configure_logging
 from app.models import CodigoOtp, EstadoUsuario, SesionRefresh, TokenVerificacion, Usuario
-from app.services import alertas, proyeccion
+from app.services import alertas, baja, proyeccion
 
 log = logging.getLogger("fluxus.worker")
 
@@ -52,6 +52,14 @@ def limpiar_tokens() -> dict[str, int]:
         session.commit()
     log.info("limpieza de tokens: %s", borrados)
     return borrados
+
+
+def purgar_pendientes() -> int:
+    """Borra las cuentas sin activar con más de 7 días (liberan el correo)."""
+    with Session(get_engine()) as session:
+        borradas = baja.purgar_pendientes(session, get_clock().now())
+    log.info("purga de cuentas sin activar: %d", borradas)
+    return borradas
 
 
 def proyeccion_nocturna() -> dict[str, int]:
@@ -113,6 +121,7 @@ def build_scheduler() -> BlockingScheduler:
     scheduler = BlockingScheduler(timezone="America/Argentina/Buenos_Aires")
     scheduler.add_job(heartbeat, "interval", minutes=1, id="heartbeat")
     scheduler.add_job(limpiar_tokens, "cron", hour=3, minute=30, id="limpiar_tokens")
+    scheduler.add_job(purgar_pendientes, "cron", hour=3, minute=45, id="purgar_pendientes")
     scheduler.add_job(proyeccion_nocturna, "cron", hour=4, minute=0, id="proyeccion_nocturna")
     scheduler.add_job(
         metricas_modelo, "cron", day_of_week="sun", hour=4, minute=30, id="metricas_modelo"

@@ -1,6 +1,6 @@
 # Plan de acción — Fluxus autohosteado (Opción 2 Oracle + Opción 3 casa)
 
-_Versión 1.1 · 30/11/2026 · Estado: **aprobado** (D1–D9 confirmadas; ver `docs/adr/`)_
+_Versión 1.2 · 02/12/2026 · Estado: **aprobado** (D1–D9 confirmadas; ver `docs/adr/`). **1.2: el alcance pasa a un MVP multiusuario (ADR-0018)**; fases 8 a 11 replanificadas._
 
 ## 1. Estado de partida
 - Sin código. La única base es la especificación del TP (Entrega Final v2.1): 15 casos de uso, 21 historias, 15 tablas, prototipos y la arquitectura de seguridad.
@@ -62,15 +62,17 @@ Cada fase cierra con algo que funciona, tests en verde y `ESTADO_PROYECTO.md` ac
 | Fase | Contenido | Casos de uso / historias | Criterio de cierre |
 |---|---|---|---|
 | 0 | Esqueleto: repo, compose base y dev, API `/health`, frontend en blanco, migración inicial, ADRs | — | `scripts/dev.ps1` levanta todo |
-| 1 ⏸ | **Diferida (30/11/2026, decisión del usuario):** se desarrolla en local primero; el despliegue lo encara el usuario más adelante. Prueba de despliegue en casa (túnel) y en Oracle (Caddy); imágenes multi-arquitectura; medición de latencia, RAM y mantenimiento | H0019 (parcial) | Tabla comparativa + decisión de cuál es el productivo |
+| 1 ⏸ | **Diferida (30/11/2026, decisión del usuario); desde la v1.2 forma parte de la Fase 10.** Se desarrolla en local primero; el despliegue lo encara el usuario más adelante. Prueba de despliegue en casa (túnel) y en Oracle (Caddy); imágenes multi-arquitectura; medición de latencia, RAM y mantenimiento | H0019 (parcial) | Tabla comparativa + decisión de cuál es el productivo |
 | 2 | Identidad: registro con validación por correo (24 h), login con OTP (10 min), bloqueo tras 5 intentos (15 min), JWT + refresh, rate limiting, RBAC, auditoría | CU-12, CU-13 · H0001, H0002 | Tests de todos los cursos alternativos |
 | 3 | Cuentas, movimientos, balances atómicos por cuenta y moneda, histórico con filtros, edición auditada, chequeo de propiedad | CU-01–04, 10, 11, 14 · H0003–H0005 | Registro en < 3 s; sin cambios parciales |
 | 4 ✅ | **Hecha (ADR-0014):** reglas → historial → modelo → Otros; 98,8 % en comercios no vistos. NLP: dataset sintético, entrenamiento versionado, reglas con prioridad, respaldo "Otros", reclasificación, import del CSV etiquetado a mano | CU-05 · H0006–H0008 | Precisión ≥ 85% sobre datos reales |
 | 5 ✅ | **Hecha (ADR-0015):** MAPE 10,3 % en el backtest sintético. Proyección (1/3/6 meses, recurrentes, aviso de poco historial), job nocturno, motor de alertas con severidad, correo + app | CU-09, CU-06 · H0009–H0013 | Reporte de MAE y MAPE |
 | 6 ✅ | **Hecha (ADR-0016):** sin equivalencia en ARS (decisión del usuario). Simulador what-if sin tocar datos reales + recomendación del escenario con mayor saldo mínimo | CU-07 · H0014, H0015 | Respuesta en < 3 s |
 | 7 ✅ | **Hecha (ADR-0017):** E2E con Playwright en un stack aislado, diálogo de confirmación propio, H0018 medido (< 1 s). **UI base adelantada (ADR-0012):** sistema de diseño, layout, login, dashboard, movimientos y configuración ya hechos; las tarjetas prospectivas y el centro de alertas se hicieron en la Fase 5, y el simulador en la 6. Frontend completo según los prototipos + dashboard con aviso parcial si falla un servicio; E2E con Playwright | CU-08 · H0016–H0018 | Carga en < 5 s |
-| 8 | Baja de cuenta (contraseña + código; borrado y auditoría anonimizada) + modo demo con reset nocturno | CU-15 | Tests + demo funcionando |
-| 9 | CI/CD, deploy por SSH con rollback, backup cifrado fuera del servidor + restauración probada, checklist OWASP + ZAP | H0019–H0021 | App online en el entorno elegido |
+| 8 ✅ | **Hecha (ADR-0018): cuenta y privacidad.** CU-15 (contraseña + código; borrado físico y auditoría anonimizada), términos y privacidad con aceptación versionada, exportación completa de los datos, purga de cuentas sin activar a los 7 días, barrido automático de aislamiento entre usuarios | CU-15 | Tests en verde |
+| 9 | **Operación multiusuario:** cuotas por usuario, rol `ADMIN` con métricas agregadas (sin datos financieros) y suspender/reactivar, IP real solo desde el proxy de confianza, prueba de carga con usuarios concurrentes | H0018, H0003 bajo carga | Tests + reporte de carga |
+| 10 | **Despliegue** (reúne la Fase 1 y la vieja Fase 9): elegir Oracle o casa, CI/CD por SSH con rollback, SMTP real con SPF/DKIM, backup cifrado fuera del servidor + restauración probada, monitoreo, checklist OWASP + ZAP | H0019–H0021 | App online |
+| 11 | **Demo del portfolio (opcional):** demo por visitante, usuario efímero con datos sintéticos que se borra a las 24 h (reemplaza la cuenta demo compartida de D9) | — | Demo funcionando |
 
 ## 6. Riesgos
 | # | Riesgo | Prob. | Impacto | Mitigación |
@@ -82,8 +84,11 @@ Cada fase cierra con algo que funciona, tests en verde y `ESTADO_PROYECTO.md` ac
 | R5 | WSL2 en Windows: rendimiento de archivos y finales de línea | Media | Bajo | `.gitattributes` con LF; validar en la Fase 0 |
 | R6 | Correos en spam o rechazados | Media | Medio | Dominio propio con SPF/DKIM y proveedor transaccional |
 | R7 | Pocos datos reales para la NLP y la proyección | Alta | Medio | Sintéticos + varios meses de movimientos propios; métricas honestas |
-| R8 | Fuga de datos financieros reales | Baja | Alto | Postgres nunca expuesto, cifrado de disco, secretos fuera del repo, demo separado, revisión en la Fase 9 |
+| R8 | Fuga de datos financieros (propios o de terceros) | Baja | Alto | Postgres nunca expuesto, cifrado de disco, secretos fuera del repo, barrido de aislamiento entre usuarios (Fase 8), revisión OWASP en la Fase 10 |
 | R9 | Que el plan crezca más allá del MVP | Media | Medio | Cambios de alcance registrados y aprobados antes de hacerlos |
+| R10 | Abuso del registro abierto (bots, cuentas basura) | Media | Medio | Rate limit, activación por correo, purga de cuentas sin activar, cuotas y suspensión (Fase 9), opción de cerrar el registro |
+| R11 | La VM gratuita se queda sin disco o memoria con muchos usuarios | Media | Alto | Cuotas por usuario, prueba de carga y monitoreo (Fases 9 y 10) |
+| R12 | Responsabilidad legal por datos de terceros (Ley 25.326) | Media | Alto | Términos y privacidad aceptados y versionados, baja y exportación de datos (Fase 8); revisión del texto por el responsable antes de publicar |
 
 ## 7. Prerequisitos del usuario
 1. Aprobar este plan y las decisiones D1–D9 (`ESTADO_PROYECTO.md`).

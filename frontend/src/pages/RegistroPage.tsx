@@ -11,6 +11,9 @@ import AuthLayout from '../layout/AuthLayout.tsx'
 // CU-12 A1
 const MSG_A1 =
   'Los datos ingresados no son válidos. Verifique el formato del correo y los requisitos de la contraseña.'
+// Fase 8: sin aceptar términos y privacidad no se crea la cuenta (mismo texto que la API).
+const MSG_TERMINOS =
+  'Para crear la cuenta tenés que aceptar los términos y condiciones y la política de privacidad.'
 
 /** CU-12: registro con validación por correo. */
 export default function RegistroPage() {
@@ -18,6 +21,7 @@ export default function RegistroPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmacion, setConfirmacion] = useState('')
+  const [aceptaTerminos, setAceptaTerminos] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [resultado, setResultado] = useState<{ ok: boolean; mensaje: string } | null>(null)
   const [puedeReenviar, setPuedeReenviar] = useState(false)
@@ -29,9 +33,19 @@ export default function RegistroPage() {
       setResultado({ ok: false, mensaje: MSG_A1 })
       return
     }
+    if (!aceptaTerminos) {
+      setResultado({ ok: false, mensaje: MSG_TERMINOS })
+      return
+    }
     setEnviando(true)
     try {
-      const r = await auth.registro({ nombre, email, password, password_confirmacion: confirmacion })
+      const r = await auth.registro({
+        nombre,
+        email,
+        password,
+        password_confirmacion: confirmacion,
+        acepta_terminos: aceptaTerminos,
+      })
       setResultado({ ok: r.correo_enviado, mensaje: r.mensaje })
       setPuedeReenviar(!r.correo_enviado)
     } catch (err) {
@@ -82,6 +96,19 @@ export default function RegistroPage() {
         <Campo label="Confirmación de contraseña">
           <input className="input" type="password" autoComplete="new-password" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} />
         </Campo>
+        <label className="check">
+          <input type="checkbox" checked={aceptaTerminos} onChange={(e) => setAceptaTerminos(e.target.checked)} />
+          <span>
+            Acepto los{' '}
+            <Link to="/terminos" target="_blank" rel="noopener">
+              términos y condiciones
+            </Link>{' '}
+            y la{' '}
+            <Link to="/privacidad" target="_blank" rel="noopener">
+              política de privacidad
+            </Link>
+          </span>
+        </label>
         {resultado && <Aviso tipo="error">{resultado.mensaje}</Aviso>}
         {puedeReenviar && (
           <button type="button" className="btn btn-secundario btn-bloque" onClick={() => void reenviar()}>

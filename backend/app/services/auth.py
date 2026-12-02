@@ -16,10 +16,11 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.core import mensajes
 from app.core.errors import AppError
+from app.core.legal import TERMINOS_VERSION
 from app.email import plantillas
 from app.email.mailer import Mailer, MailerError
 from app.models import CodigoOtp, EstadoUsuario, SesionRefresh, TokenVerificacion, Usuario
-from app.models.auth import PropositoToken
+from app.models.auth import PropositoOtp, PropositoToken
 from app.security import tokens
 from app.security.passwords import cumple_politica, hash_password, verify_password
 from app.services.auditoria import auditar
@@ -169,6 +170,7 @@ def registrar(
     ahora: datetime,
     mailer: Mailer,
     ip: str | None,
+    acepta_terminos: bool = False,
 ) -> ResultadoRegistro:
     nombre = nombre.strip()
     email_norm = normalizar_email(email)
@@ -181,6 +183,9 @@ def registrar(
         or password != password_confirmacion
     ):
         raise AppError(422, "DATOS_INVALIDOS", mensajes.REGISTRO_DATOS_INVALIDOS)
+    # Fase 8: sin aceptar términos y privacidad no se crea la cuenta.
+    if not acepta_terminos:
+        raise AppError(422, "TERMINOS_NO_ACEPTADOS", mensajes.TERMINOS_NO_ACEPTADOS)
 
     # Paso 5 / A2
     if _buscar_por_email(session, email_norm) is not None:
@@ -194,6 +199,8 @@ def registrar(
         fecha_registro=ahora,
         estado=EstadoUsuario.PENDIENTE_VALIDACION.value,
         intentos_fallidos=0,
+        terminos_version=TERMINOS_VERSION,
+        terminos_aceptados_en=ahora,
     )
     session.add(usuario)
     session.flush()
@@ -319,7 +326,11 @@ def iniciar_login(
     # Pasos 5 y 6: un desafío vigente por usuario.
     session.execute(
         update(CodigoOtp)
-        .where(CodigoOtp.usuario_id == usuario.id, CodigoOtp.usado_en.is_(None))
+        .where(
+            CodigoOtp.usuario_id == usuario.id,
+            CodigoOtp.proposito == PropositoOtp.LOGIN.value,
+            CodigoOtp.usado_en.is_(None),
+        )
         .values(usado_en=ahora)
     )
     desafio = CodigoOtp(
@@ -350,7 +361,7 @@ def verificar_otp(
 ) -> SesionEmitida:
     """Pasos 8 a 10: valida el código y emite la sesión."""
     desafio = session.get(CodigoOtp, desafio_id)
-    if desafio is None or desafio.usado_en is not None:
+    if desafio is None or desafio.usado_en is not None or desafio.proposito != PropositoOtp.LOGIN:
         raise AppError(401, "OTP_INVALIDO", mensajes.OTP_INVALIDO)
     usuario = desafio.usuario
 
@@ -675,7 +686,7 @@ def reenviar_otp(
 ) -> None:
     """Genera y envía un código nuevo para el mismo desafío (hasta 3 veces)."""
     desafio = session.get(CodigoOtp, desafio_id)
-    if desafio is None or desafio.usado_en is not None:
+    if desafio is None or desafio.usado_en is not None or desafio.proposito != PropositoOtp.LOGIN:
         raise AppError(401, "OTP_INVALIDO", mensajes.OTP_INVALIDO)
     usuario = desafio.usuario
     if _esta_bloqueado(usuario, ahora):

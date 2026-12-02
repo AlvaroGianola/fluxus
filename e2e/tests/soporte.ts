@@ -67,11 +67,18 @@ const CSRF = { 'X-Requested-With': 'fluxus' }
 
 /** Registra y activa un usuario por API (el flujo por UI se prueba en auth.spec.ts). */
 export async function crearUsuarioActivo(request: APIRequestContext, u: Usuario = nuevoUsuario()): Promise<Usuario> {
+  const desde = Date.now() - 1000
   const r = await request.post('/api/auth/registro', {
-    data: { nombre: u.nombre, email: u.email, password: u.password, password_confirmacion: u.password },
+    data: {
+      nombre: u.nombre,
+      email: u.email,
+      password: u.password,
+      password_confirmacion: u.password,
+      acepta_terminos: true,
+    },
   })
   expect(r.status(), await r.text()).toBe(201)
-  const token = tokenDe(await esperarCorreo(request, u.email, 'activá tu cuenta'), '/activar')
+  const token = tokenDe(await esperarCorreo(request, u.email, 'activá tu cuenta', { despuesDe: desde }), '/activar')
   const a = await request.post('/api/auth/activar', { data: { token } })
   expect(a.ok(), await a.text()).toBeTruthy()
   return u

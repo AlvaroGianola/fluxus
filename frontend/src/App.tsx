@@ -9,6 +9,7 @@ import AlertasPage from './pages/AlertasPage.tsx'
 import ConfiguracionPage from './pages/ConfiguracionPage.tsx'
 import DashboardPage from './pages/DashboardPage.tsx'
 import HealthPage from './pages/HealthPage.tsx'
+import LegalPage from './pages/LegalPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import MovimientosPage from './pages/MovimientosPage.tsx'
 import { RecuperarPage, RestablecerPage } from './pages/RecuperarPage.tsx'
@@ -41,6 +42,8 @@ export function AppRoutes() {
       <Route path="/recuperar" element={<RecuperarPage />} />
       <Route path="/restablecer" element={<RestablecerPage />} />
       <Route path="/estado" element={<HealthPage />} />
+      <Route path="/terminos" element={<LegalPage documento="terminos" />} />
+      <Route path="/privacidad" element={<LegalPage documento="privacidad" />} />
       {/* Rutas de la versión anterior de la UI */}
       <Route path="/historico" element={<Navigate to="/movimientos" replace />} />
       <Route path="/movimientos/nuevo" element={<Navigate to="/movimientos?nuevo=1" replace />} />

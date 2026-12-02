@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { EVENTO_DATOS, prospectiva, type Moneda } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import AceptarTerminos from '../components/AceptarTerminos.tsx'
 import { Campana } from '../components/alertas.tsx'
 import { MONEDAS } from '../utils/formato.ts'
 import { useMoneda } from './MonedaContext.tsx'
@@ -42,6 +43,7 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
+      <AceptarTerminos />
     </div>
   )
 }
