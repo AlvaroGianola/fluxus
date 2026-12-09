@@ -5,6 +5,7 @@ import { ConfirmarProvider } from './components/Confirmar.tsx'
 import AppLayout from './layout/AppLayout.tsx'
 import { MonedaProvider } from './layout/MonedaContext.tsx'
 import ActivarPage from './pages/ActivarPage.tsx'
+import AdminPage from './pages/AdminPage.tsx'
 import AlertasPage from './pages/AlertasPage.tsx'
 import ConfiguracionPage from './pages/ConfiguracionPage.tsx'
 import DashboardPage from './pages/DashboardPage.tsx'
@@ -35,6 +36,7 @@ export function AppRoutes() {
         <Route path="configuracion" element={<ConfiguracionPage />} />
         <Route path="alertas" element={<AlertasPage />} />
         <Route path="simulador" element={<SimuladorPage />} />
+        <Route path="admin" element={<AdminPage />} />
       </Route>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/registro" element={<RegistroPage />} />

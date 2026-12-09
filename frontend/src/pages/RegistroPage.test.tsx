@@ -86,3 +86,25 @@ describe('RegistroPage (CU-12)', () => {
     expect(await screen.findByText('Te enviamos un nuevo enlace')).toBeInTheDocument()
   })
 })
+
+describe('Registro cerrado (Fase 9)', () => {
+  it('Registro avisa que está cerrado y no muestra el formulario', async () => {
+    mockApi({ 'GET /config': { status: 200, body: { registro_abierto: false, terminos_version: '2026-12-01' } } })
+    renderApp('/registro')
+    expect(await screen.findByText('El registro de nuevas cuentas está cerrado por el momento.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nombre de usuario')).not.toBeInTheDocument()
+  })
+
+  it('Login oculta "Crear cuenta" con el registro cerrado', async () => {
+    mockApi({ 'GET /config': { status: 200, body: { registro_abierto: false, terminos_version: '2026-12-01' } } })
+    renderApp('/login')
+    await screen.findByRole('button', { name: 'Ingresar' })
+    await vi.waitFor(() => expect(screen.queryByRole('link', { name: 'Crear cuenta' })).not.toBeInTheDocument())
+  })
+
+  it('Login muestra "Crear cuenta" con el registro abierto', async () => {
+    mockApi({ 'GET /config': { status: 200, body: { registro_abierto: true, terminos_version: '2026-12-01' } } })
+    renderApp('/login')
+    expect(await screen.findByRole('link', { name: 'Crear cuenta' })).toBeInTheDocument()
+  })
+})

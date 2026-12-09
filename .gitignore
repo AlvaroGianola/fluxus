@@ -37,3 +37,5 @@ Thumbs.db
 
 # Especificación del TP: tiene datos personales y el repo es público
 docs/especificacion/*.pdf
+carga/resultado.json
+carga/carga-run.log

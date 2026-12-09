@@ -34,7 +34,7 @@ from app.models import (
     OrigenMovimiento,
     TipoMovimiento,
 )
-from app.services import categorizacion, saldos
+from app.services import categorizacion, cuotas, saldos
 from app.services import movimientos as svc_mov
 from app.services.auditoria import auditar
 from app.services.lectura_archivos import Celda, leer_tabla
@@ -445,6 +445,7 @@ def importar(
                 422, "FILA_CON_ERRORES", mensajes.IMPORTAR_FILA_CON_ERRORES.format(n, f.errores[0])
             )
 
+    cuotas.verificar(session, usuario_id, "movimientos", len(elegidas))
     lote = uuid.uuid4()
     try:
         for n in elegidas:
@@ -473,6 +474,7 @@ def importar(
                 ip=ip,
                 commit=False,
                 origen=OrigenMovimiento.OTRO,
+                verificar_cuota=False,
                 referencia_externa=f"{PREFIJO_LOTE}{lote}",
                 auditar_alta=False,
                 contexto=ctx,

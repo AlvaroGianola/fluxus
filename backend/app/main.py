@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from slowapi.errors import RateLimitExceeded
 
 from app.api import (
+    admin,
     auth,
     categorizacion,
     cuentas,
@@ -39,6 +40,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(me.router, prefix="/api")
+    app.include_router(admin.router, prefix="/api")
     app.include_router(cuentas.router, prefix="/api")
     # importación antes que movimientos: /movimientos/plantilla no debe tomarse como un id
     app.include_router(importacion.router, prefix="/api")

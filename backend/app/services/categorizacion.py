@@ -34,6 +34,7 @@ from app.models import (
     ReglaCategorizacion,
     TipoMovimiento,
 )
+from app.services import cuotas
 from app.services.auditoria import auditar
 
 log = logging.getLogger(__name__)
@@ -331,6 +332,7 @@ def crear_regla(
     if not nombre or len(nombre) > 100 or not (0 <= prioridad <= 1000):
         raise AppError(422, "DATOS_INVALIDOS", mensajes.REGLA_DATOS_INVALIDOS)
     _categoria_valida(session, usuario_id, categoria_id)
+    cuotas.verificar(session, usuario_id, "reglas")
     regla = ReglaCategorizacion(
         usuario_id=usuario_id,
         nombre=nombre,

@@ -24,6 +24,7 @@ from app.models import (
     EstadoEscenario,
 )
 from app.schemas.escenarios import ModificacionIn, MovimientoSimuladoIn
+from app.services import cuotas as cuotas_usuario  # (no confundir con las cuotas de un gasto)
 from app.services import proyeccion as svc_proyeccion
 from app.services.auditoria import auditar
 from app.services.movimientos import _categoria_valida
@@ -196,6 +197,7 @@ def simular(
     ahora: datetime,
 ) -> tuple[EscenarioSimulacion, motor.ResultadoEscenario]:
     """CU-07 curso normal: crea el escenario de un gasto, lo calcula y lo deja EJECUTADO."""
+    cuotas_usuario.verificar(session, usuario_id, "escenarios")
     p = base(session, usuario_id, moneda, ahora)
     filas = expandir(session, usuario_id, p, [movimiento], [])
     titulo = (nombre or movimiento.descripcion or "").strip() or "Gasto simulado"
@@ -235,6 +237,7 @@ def crear(
     modificaciones: list[ModificacionIn],
     ahora: datetime,
 ) -> EscenarioSimulacion:
+    cuotas_usuario.verificar(session, usuario_id, "escenarios")
     p = base(session, usuario_id, moneda, ahora)
     filas = expandir(session, usuario_id, p, movimientos, modificaciones)
     esc = EscenarioSimulacion(

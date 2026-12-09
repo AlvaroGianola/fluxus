@@ -9,6 +9,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import get_settings
+from app.core.legal import TERMINOS_VERSION
 from app.db import get_engine
 from app.services.categorizacion import estado_modelo
 
@@ -37,3 +38,13 @@ def health(engine: Annotated[Engine, Depends(get_engine)]) -> JSONResponse:
     return JSONResponse(
         content={"status": "ok", "db": "ok", "nlp": estado_modelo(), "version": version}
     )
+
+
+@router.get("/config")
+def config_publica() -> dict[str, object]:
+    """Configuración pública para el frontend (Fase 9): si el registro está abierto."""
+
+    return {
+        "registro_abierto": get_settings().registro_abierto,
+        "terminos_version": TERMINOS_VERSION,
+    }

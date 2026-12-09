@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core import mensajes
 from app.core.errors import AppError
 from app.models import MONEDAS, Cuenta, Movimiento, TipoCuenta, TipoMovimiento
+from app.services import cuotas
 from app.services.auditoria import auditar
 
 ENTIDAD = "cuenta"
@@ -77,6 +78,7 @@ def crear(
     alias = alias.strip()
     if not alias or len(alias) > 100 or tipo not in TipoCuenta.__members__ or moneda not in MONEDAS:
         raise AppError(422, "DATOS_INVALIDOS", mensajes.CUENTA_DATOS_INVALIDOS)
+    cuotas.verificar(session, usuario_id, "cuentas")
 
     primera = not session.scalar(select(exists().where(Cuenta.usuario_id == usuario_id)))
     cuenta = Cuenta(

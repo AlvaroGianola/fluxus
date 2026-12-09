@@ -8,6 +8,7 @@ import {
   Menu,
   Search,
   Settings,
+  ShieldCheck,
   Shuffle,
   Sparkles,
   Wand2,
@@ -24,6 +25,7 @@ const TITULOS: Record<string, string> = {
   '/movimientos': 'Movimientos financieros',
   '/configuracion': 'Configuración',
   '/alertas': 'Centro de alertas',
+  '/admin': 'Administración',
 }
 
 export default function AppLayout() {
@@ -49,6 +51,7 @@ export default function AppLayout() {
 }
 
 function Sidebar({ abierta }: { abierta: boolean }) {
+  const { usuario } = useAuth()
   const [sinLeer, setSinLeer] = useState(0)
 
   useEffect(() => {
@@ -87,6 +90,11 @@ function Sidebar({ abierta }: { abierta: boolean }) {
         <NavLink to="/configuracion">
           <Settings size={18} /> Configuración
         </NavLink>
+        {usuario?.rol === 'ADMIN' && (
+          <NavLink to="/admin">
+            <ShieldCheck size={18} /> Administración
+          </NavLink>
+        )}
       </nav>
       <div className="sidebar-pie card card-oscura">
         <div className="fila">

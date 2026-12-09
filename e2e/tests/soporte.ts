@@ -106,6 +106,11 @@ export class Api {
     return (await r.json()) as T
   }
 
+  /** Código HTTP de un GET (sin exigir que salga bien). */
+  async status(path: string): Promise<number> {
+    return (await this.request.get(`/api${path}`, { headers: this.headers() })).status()
+  }
+
   async delete<T>(path: string): Promise<T> {
     const r = await this.request.delete(`/api${path}`, { headers: this.headers() })
     expect(r.ok(), `${path}: ${await r.text()}`).toBeTruthy()

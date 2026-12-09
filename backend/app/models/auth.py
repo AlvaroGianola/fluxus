@@ -84,5 +84,7 @@ class SesionRefresh(Base):
     creado: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expira: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revocado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Fase 9: rotado (con ventana de gracia) vs. revocado por logout o seguridad (sin gracia)
+    rotado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     usuario: Mapped[Usuario] = relationship()

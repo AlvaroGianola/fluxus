@@ -35,6 +35,26 @@ trap limpiar EXIT
 "${DC[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
 "${DC[@]}" up -d --build --wait db api worker web mailpit
 
+# Fase 9: administrador sintético. Se crea activo directo en la base (sin correo) y se
+# promueve con el script real (app.scripts.crear_admin), que así también queda probado.
+export E2E_ADMIN_EMAIL="admin-e2e@example.com" E2E_ADMIN_PASSWORD="Admin$(secreto 8)9X"
+"${DC[@]}" exec -T -e E2E_ADMIN_EMAIL -e E2E_ADMIN_PASSWORD api python - < e2e/preparar_admin.py
+"${DC[@]}" exec -T api python -m app.scripts.crear_admin --email "$E2E_ADMIN_EMAIL"
+
+# Fase 9: la IP del cliente no se puede falsificar con X-Forwarded-For (nginx lo pisa).
+IP_FALSA=203.0.113.77
+# 127.0.0.1 y no localhost: en el contenedor localhost resuelve a IPv6 y nginx escucha en IPv4.
+"${DC[@]}" exec -T web wget -q -O /dev/null --header "X-Forwarded-For: $IP_FALSA" \
+  "http://127.0.0.1:8080/api/health?control=ip-real" || true
+linea=$("${DC[@]}" logs --no-log-prefix api 2>&1 | grep "control=ip-real" || true)
+if [[ -z "$linea" ]]; then
+  echo "Control de IP: no aparece el pedido en los logs de la API"; exit 1
+fi
+if grep -q "$IP_FALSA" <<<"$linea"; then
+  echo "Control de IP: la API tomó la IP falsificada ($IP_FALSA)"; exit 1
+fi
+echo "Control de IP: OK (X-Forwarded-For del cliente ignorado)"
+
 set +e
 "${DC[@]}" run --rm playwright
 codigo=$?

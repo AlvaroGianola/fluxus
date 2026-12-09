@@ -172,6 +172,9 @@ def registrar(
     ip: str | None,
     acepta_terminos: bool = False,
 ) -> ResultadoRegistro:
+    # Fase 9: el administrador puede cerrar el registro (REGISTRO_ABIERTO=false).
+    if not get_settings().registro_abierto:
+        raise AppError(403, "REGISTRO_CERRADO", mensajes.REGISTRO_CERRADO)
     nombre = nombre.strip()
     email_norm = normalizar_email(email)
     # Paso 4 / A1: formato de correo, fortaleza y coincidencia de contraseñas.
@@ -439,6 +442,25 @@ def _revocar_familia(session: Session, familia: uuid.UUID, ahora: datetime) -> N
     )
 
 
+def _en_gracia(session: Session, actual: SesionRefresh, ahora: datetime) -> bool:
+    """El token se ROTÓ hace menos de REFRESH_GRACIA_SEGUNDOS y la sesión sigue viva.
+
+    Un token revocado por logout, cambio de contraseña o suspensión no tiene `rotado_en`,
+    y si la familia ya no tiene ningún token vigente (la cerraron) tampoco hay gracia.
+    """
+    gracia = get_settings().refresh_gracia_segundos
+    if gracia <= 0 or actual.rotado_en is None:
+        return False
+    if ahora - actual.rotado_en > timedelta(seconds=gracia):
+        return False
+    vigente = session.scalar(
+        select(SesionRefresh.id).where(
+            SesionRefresh.familia == actual.familia, SesionRefresh.revocado_en.is_(None)
+        )
+    )
+    return vigente is not None
+
+
 def renovar_sesion(
     session: Session, *, refresh_token: str | None, ahora: datetime, ip: str | None
 ) -> SesionEmitida:
@@ -451,7 +473,20 @@ def renovar_sesion(
     )
     if actual is None:
         raise error
-    if actual.revocado_en is not None:
+    if actual.revocado_en is not None and _en_gracia(session, actual, ahora):
+        # Fase 9: una recarga cortó la renovación anterior y el navegador se quedó con el
+        # token viejo. Se emite otro en la misma familia en vez de cerrar la sesión.
+        auditar(
+            session,
+            accion="REFRESH_GRACIA",
+            entidad=ENTIDAD,
+            entidad_id=actual.usuario_id,
+            usuario_id=actual.usuario_id,
+            ahora=ahora,
+            ip=ip,
+            detalle={"familia": str(actual.familia)},
+        )
+    elif actual.revocado_en is not None:
         _revocar_familia(session, actual.familia, ahora)
         auditar(
             session,
@@ -473,7 +508,9 @@ def renovar_sesion(
     ):
         raise error
 
-    actual.revocado_en = ahora
+    if actual.revocado_en is None:
+        actual.revocado_en = ahora
+        actual.rotado_en = ahora
     nuevo = _nueva_sesion_refresh(session, usuario, ahora, familia=actual.familia)
     session.commit()
     access, expira_en = tokens.crear_access_token(usuario.id, usuario.rol, ahora)

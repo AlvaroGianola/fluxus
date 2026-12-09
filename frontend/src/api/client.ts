@@ -712,3 +712,76 @@ export function mensajeDeError(e: unknown): string {
   if (e instanceof ApiError && e.body?.mensaje) return e.body.mensaje
   return 'No se pudo conectar con el servidor. Intentá de nuevo.'
 }
+
+// ---- Configuración pública (Fase 9)
+export interface ConfigPublica {
+  registro_abierto: boolean
+  terminos_version: string
+}
+
+let configEnCurso: Promise<ConfigPublica> | null = null
+
+/** Una sola consulta por carga de la página. Si falla, se asume registro abierto: la API
+ * igual rechaza el registro cuando está cerrado. */
+export function configPublica(): Promise<ConfigPublica> {
+  configEnCurso ??= rawRequest<ConfigPublica>('/config', {}).catch(() => {
+    configEnCurso = null
+    return { registro_abierto: true, terminos_version: '' }
+  })
+  return configEnCurso
+}
+
+/** Solo para tests: olvida la configuración ya pedida. */
+export function olvidarConfigPublica(): void {
+  configEnCurso = null
+}
+
+// ---- Administración (Fase 9). Sin datos financieros.
+export type EstadoUsuario = 'PENDIENTE_VALIDACION' | 'ACTIVO' | 'INACTIVO' | 'SUSPENDIDO' | 'ELIMINADO'
+
+export interface MetricasAdmin {
+  usuarios: {
+    total: number
+    por_estado: Record<string, number>
+    registros_7d: number
+    registros_30d: number
+    activos_7d: number
+    activos_30d: number
+    cerca_de_cuota: number
+  }
+  totales: Record<string, number>
+  cuotas: Record<string, number>
+  base_bytes: number | null
+  registro_abierto: boolean
+}
+
+export interface UsuarioAdmin {
+  id: string
+  nombre: string
+  email: string
+  rol: string
+  estado: EstadoUsuario
+  fecha_registro: string
+  ultimo_login: string | null
+  cuentas: number
+  movimientos: number
+  reglas: number
+  escenarios: number
+}
+
+export interface PaginaUsuarios {
+  items: UsuarioAdmin[]
+  total: number
+  limite: number
+  desplazamiento: number
+}
+
+export const admin = {
+  metricas: () => apiAuth<MetricasAdmin>('/admin/metricas'),
+  usuarios: (filtros: { q?: string; estado?: string; limite?: number; desplazamiento?: number }) =>
+    apiAuth<PaginaUsuarios>(`/admin/usuarios${query(filtros)}`),
+  suspender: (id: string) =>
+    apiAuth<{ mensaje: string; estado: EstadoUsuario }>(`/admin/usuarios/${id}/suspender`, { method: 'POST' }),
+  reactivar: (id: string) =>
+    apiAuth<{ mensaje: string; estado: EstadoUsuario }>(`/admin/usuarios/${id}/reactivar`, { method: 'POST' }),
+}

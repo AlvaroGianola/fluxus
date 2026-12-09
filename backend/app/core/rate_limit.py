@@ -21,6 +21,7 @@ LIMITE_CAMBIO_PASSWORD = "5/minute"
 LIMITE_IMPORTAR = "20/hour"  # previsualizar + confirmar cuentan por separado
 LIMITE_BAJA = "10/minute"  # CU-15: solicitar, confirmar y reenviar
 LIMITE_EXPORTAR = "10/hour"  # exportación completa de los datos del usuario
+LIMITE_ADMIN = "60/minute"  # Fase 9: panel de administración
 
 limiter = Limiter(key_func=get_remote_address, enabled=get_settings().rate_limit_enabled)
 

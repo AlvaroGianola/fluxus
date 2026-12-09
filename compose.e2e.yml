@@ -32,6 +32,9 @@ services:
       CI: ${CI:-}
       PW_ARGS: ${PW_ARGS:-}
       PW_WORKERS: ${PW_WORKERS:-}
+      # Fase 9: administrador sintético que crea scripts/e2e.sh antes de las pruebas
+      E2E_ADMIN_EMAIL: ${E2E_ADMIN_EMAIL:-}
+      E2E_ADMIN_PASSWORD: ${E2E_ADMIN_PASSWORD:-}
     command: ["sh", "-c", "npm ci --no-audit --no-fund --loglevel=error && npx playwright test $$PW_ARGS"]
     depends_on:
       web:

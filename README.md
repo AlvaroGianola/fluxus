@@ -69,3 +69,23 @@ Nunca se commitean datos financieros reales (del autor ni de ningún usuario). L
   - Descargar todos los datos en JSON.
   - Eliminar la cuenta (CU-15): contraseña y código por correo. El borrado es definitivo y la auditoría queda anónima.
 - **Cuentas sin activar:** se borran solas a los 7 días.
+
+## Operación multiusuario
+- **Cuotas por usuario** (`.env`): `CUOTA_CUENTAS=20`, `CUOTA_MOVIMIENTOS=50000`, `CUOTA_REGLAS=200` y `CUOTA_ESCENARIOS=50`. Al superarlas, la app avisa y no guarda nada. Una importación que no entra completa se rechaza entera.
+- **Cerrar el registro:** `REGISTRO_ABIERTO=false`. Los que ya tienen cuenta siguen entrando con normalidad.
+- **Administrador:** la persona se registra y activa la cuenta como cualquier usuario, y después se la promueve desde el servidor:
+
+  ```powershell
+  ./scripts/crear-admin.ps1 -Email persona@ejemplo.com
+  ```
+
+  En Linux: `scripts/crear-admin.sh persona@ejemplo.com compose.oracle.yml`.
+
+  En **Administración** ve métricas agregadas y la lista de usuarios (email, estado, fechas y cantidades; nunca montos ni movimientos), y puede suspender o reactivar cuentas. Suspender cierra todas las sesiones de ese usuario y le avisa por correo.
+- **Prueba de carga** (no corre en CI): crea usuarios sintéticos con 12 meses de historia en un stack aislado y corre k6.
+
+  ```powershell
+  ./scripts/carga.ps1 -Vus 50 -Duracion 4m
+  ```
+
+  Umbrales: dashboard p95 < 5 s; registrar un gasto y simular, p95 < 3 s; errores < 1 %. Último reporte: [docs/reportes/carga-fase9.md](docs/reportes/carga-fase9.md).

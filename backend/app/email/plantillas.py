@@ -69,3 +69,22 @@ def baja_confirmada(nombre: str) -> tuple[str, str]:
         "registrarte de nuevo con este mismo correo cuando quieras.\n"
     )
     return asunto, texto
+
+
+def cuenta_suspendida(nombre: str) -> tuple[str, str]:
+    asunto = "Fluxus: tu cuenta fue suspendida"
+    texto = (
+        f"Hola {nombre}:\n\n"
+        "El administrador de Fluxus suspendió tu cuenta y cerró tus sesiones abiertas. "
+        "Mientras esté suspendida no vas a poder iniciar sesión. Tus datos se conservan.\n\n"
+        "Si creés que es un error, respondé a este correo.\n"
+    )
+    return asunto, texto
+
+
+def cuenta_reactivada(nombre: str) -> tuple[str, str]:
+    asunto = "Fluxus: tu cuenta fue reactivada"
+    texto = (
+        f"Hola {nombre}:\n\nTu cuenta de Fluxus volvió a estar activa. Ya podés iniciar sesión.\n"
+    )
+    return asunto, texto

@@ -14,8 +14,10 @@ from app.security.deps import require_roles
 SessionDep = Annotated[Session, Depends(get_session)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
 MailerDep = Annotated[Mailer, Depends(get_mailer)]
-# Toda la funcionalidad financiera: usuarios normales y la cuenta demo.
-UsuarioActual = Annotated[Usuario, Depends(require_roles(Rol.USUARIO, Rol.DEMO))]
+# Toda la funcionalidad financiera: usuarios, la cuenta demo y los administradores.
+UsuarioActual = Annotated[Usuario, Depends(require_roles(Rol.USUARIO, Rol.DEMO, Rol.ADMIN))]
+# Fase 9: administración de usuarios.
+AdminActual = Annotated[Usuario, Depends(require_roles(Rol.ADMIN))]
 
 
 def client_ip(request: Request) -> str | None:

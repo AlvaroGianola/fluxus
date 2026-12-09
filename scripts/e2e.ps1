@@ -59,6 +59,23 @@ try {
     & docker @dc up -d --build --wait db api worker web mailpit
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo levantar el stack E2E.' }
 
+    # Fase 9: administrador sintetico (activo directo en la base, promovido con el script real)
+    $env:E2E_ADMIN_EMAIL = 'admin-e2e@example.com'
+    $env:E2E_ADMIN_PASSWORD = "Admin$(New-Secret 8)9X"
+    Get-Content (Join-Path $root 'e2e/preparar_admin.py') -Raw |
+        & docker @dc exec -T -e E2E_ADMIN_EMAIL -e E2E_ADMIN_PASSWORD api python -
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el administrador E2E.' }
+    & docker @dc exec -T api python -m app.scripts.crear_admin --email $env:E2E_ADMIN_EMAIL
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo promover el administrador E2E.' }
+
+    # Fase 9: la IP del cliente no se puede falsificar con X-Forwarded-For (nginx lo pisa)
+    $ipFalsa = '203.0.113.77'
+    & docker @dc exec -T web wget -q -O /dev/null --header "X-Forwarded-For: $ipFalsa" 'http://127.0.0.1:8080/api/health?control=ip-real'
+    $linea = (& docker @dc logs --no-log-prefix api 2>&1 | Select-String 'control=ip-real' | Out-String)
+    if (-not $linea.Trim()) { throw 'Control de IP: no aparece el pedido en los logs de la API.' }
+    if ($linea.Contains($ipFalsa)) { throw "Control de IP: la API tomo la IP falsificada ($ipFalsa)." }
+    Write-Host 'Control de IP: OK (X-Forwarded-For del cliente ignorado)'
+
     & docker @dc run --rm playwright
     $codigo = $LASTEXITCODE
     if ($codigo -ne 0) {

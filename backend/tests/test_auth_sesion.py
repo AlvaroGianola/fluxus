@@ -111,12 +111,13 @@ def test_refresh_sin_cookie(client):
     assert r.status_code == 401
 
 
-def test_reuso_de_refresh_revoca_toda_la_sesion(flujo):
+def test_reuso_de_refresh_revoca_toda_la_sesion(flujo, clock):
     flujo.sesion()
     robado = flujo.client.cookies.get("fluxus_refresh")
     assert flujo.client.post("/api/auth/refresh", headers=CSRF).status_code == 200
     legitimo = flujo.client.cookies.get("fluxus_refresh")
 
+    clock.advance(seconds=21)  # fuera de la ventana de gracia (Fase 9)
     # El atacante usa el token viejo: se detecta el reúso.
     flujo.client.cookies.set("fluxus_refresh", robado, path="/api/auth")
     assert flujo.client.post("/api/auth/refresh", headers=CSRF).status_code == 401

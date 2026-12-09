@@ -6,6 +6,7 @@ import { emailConFormato, passwordValida } from '../auth/politica.ts'
 import Aviso from '../components/Aviso.tsx'
 import RequisitosPassword from '../components/RequisitosPassword.tsx'
 import { Campo } from '../components/ui.tsx'
+import { useConfigPublica } from '../hooks/useConfigPublica.ts'
 import AuthLayout from '../layout/AuthLayout.tsx'
 
 // CU-12 A1
@@ -15,8 +16,12 @@ const MSG_A1 =
 const MSG_TERMINOS =
   'Para crear la cuenta tenés que aceptar los términos y condiciones y la política de privacidad.'
 
+// Fase 9: mismo texto que la API (REGISTRO_CERRADO)
+const MSG_CERRADO = 'El registro de nuevas cuentas está cerrado por el momento.'
+
 /** CU-12: registro con validación por correo. */
 export default function RegistroPage() {
+  const config = useConfigPublica()
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -62,6 +67,18 @@ export default function RegistroPage() {
     } catch (err) {
       setResultado({ ok: false, mensaje: mensajeDeError(err) })
     }
+  }
+
+  // Fase 9: la instancia no acepta registros nuevos (REGISTRO_ABIERTO=false).
+  if (config?.registro_abierto === false) {
+    return (
+      <AuthLayout titulo="Registro cerrado" bajada="Por ahora no se pueden crear cuentas nuevas.">
+        <Aviso tipo="info">{MSG_CERRADO}</Aviso>
+        <Link to="/login" className="btn btn-primario btn-bloque">
+          Ir a iniciar sesión
+        </Link>
+      </AuthLayout>
+    )
   }
 
   if (resultado?.ok) {

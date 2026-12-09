@@ -1,9 +1,11 @@
 # ESTADO_PROYECTO.md — Fluxus
 
-_Última actualización: 02/12/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19, Fases 4 a 8)_
+_Última actualización: 03/12/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19, Fases 4 a 9)_
 
 ## Estado general
-**Último trabajo:** Fase 8: **el alcance pasa a un MVP multiusuario** (ADR-0018). CU-15 (eliminar la cuenta con contraseña y código), términos y privacidad versionados, exportación completa de los datos, purga de cuentas sin activar y barrido de aislamiento entre usuarios. Tests en verde: backend 373, frontend 75 y E2E 14. Con commit en `main` (sin push).
+**Último trabajo:** Fase 9, operación multiusuario (ADR-0019). Cuotas, registro cerrado, rol ADMIN, IP real detrás de nginx, gracia del refresh y prueba de carga (50 usuarios: todos los umbrales cumplidos, 0 errores). Tests en verde: backend 399, frontend 82 y E2E 16. Con commit en `main` (sin push).
+
+Antes: Fase 8 (`5c2ef05`, en `origin/main`): **el alcance pasa a un MVP multiusuario** (ADR-0018). CU-15 (eliminar la cuenta con contraseña y código), términos y privacidad versionados, exportación completa de los datos, purga de cuentas sin activar y barrido de aislamiento entre usuarios. Tests en verde: backend 373, frontend 75 y E2E 14. Con commit en `main` (sin push).
 
 Antes: Fase 7 (`8b787b9`, en `origin/main`); Fase 6 (`074b9a2`, en `origin/main`); Fase 5 (`b3e7115`, en `origin/main`); Fase 4 (`17ca440`, en `origin/main`, CI en verde); CU-19, importación desde CSV o Excel (`60c7d96`); rediseño de la UI y CU-16, CU-17 y CU-18 (`92aba35`).
 
@@ -16,12 +18,37 @@ Antes: Fase 7 (`8b787b9`, en `origin/main`); Fase 6 (`074b9a2`, en `origin/main`
 - **Fase 5:** terminada (`b3e7115`).
 - **Fase 6:** terminada (`074b9a2`).
 - **Fase 7:** terminada (`8b787b9`).
-- **Fase 8:** terminada (commit en `main`, sin push).
-- **Próxima:** Fase 9, operación multiusuario (cuotas, rol `ADMIN`, IP real detrás del proxy y prueba de carga). Hay que planificarla en detalle y esperar la aprobación. Después: Fase 10 (despliegue, reúne la Fase 1) y Fase 11 (demo opcional).
+- **Fase 8:** terminada (`5c2ef05`, en `origin/main`).
+- **Fase 9:** terminada (commit en `main`, sin push).
+- **Próximas:** Fase 10 (despliegue, reúne la Fase 1) y Fase 11 (demo opcional).
 
 Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP está en `docs/especificacion/` y queda ignorado por git porque tiene datos personales. El texto extraído para consultarlo se puede regenerar con pypdf en un contenedor; ver la sección de notas.
 
 ## Tareas completadas
+### Sesión 2 — Fase 9: operación multiusuario (ADR-0019)
+**Hecho** (backend 399, frontend 82, E2E 16; carga en `docs/reportes/carga-fase9.md`):
+- **IP real:** `frontend/nginx.conf` pisa `X-Forwarded-For` con `$remote_addr` y agrega el include vacío `/etc/nginx/real_ip/*.conf` (carpeta `frontend/real_ip/`, copiada en el Dockerfile).
+- **Cuotas:** `services/cuotas.py`, enganchado en cuentas, movimientos, importación (el lote entero), reglas y escenarios (simular y crear). 409 `CUOTA_EXCEDIDA`. Variables `CUOTA_*`.
+- **Registro cerrado:** `REGISTRO_ABIERTO`, 403 `REGISTRO_CERRADO` y `GET /api/config` público (`api/health.py`).
+- **Rol ADMIN:**
+  - Migración `0009_operacion` (también agrega `sesion_refresh.rotado_en`).
+  - `services/admin.py`, `api/admin.py` y `schemas/admin.py`.
+  - Correos `cuenta_suspendida` y `cuenta_reactivada`; `LIMITE_ADMIN`.
+  - `app/scripts/crear_admin.py`, `scripts/crear-admin.ps1` y `.sh`.
+- **Gracia del refresh:** `auth._en_gracia` y `renovar_sesion` (20 s, `REFRESH_GRACIA_SEGUNDOS`).
+- **Frontend:**
+  - `pages/AdminPage.tsx` (ruta `/admin`, menú solo para ADMIN).
+  - `hooks/useConfigPublica.ts`; Login oculta «Crear cuenta» y Registro avisa cuando está cerrado.
+  - `api/client.ts` (`configPublica`, `admin`); `setupTests.ts` reinicia la config entre tests.
+- **Tests escritos:**
+  - Backend: `tests/test_operacion.py` (cuotas, registro cerrado, admin, gracia, crear_admin, seed_carga). El barrido de `test_aislamiento.py` ahora espera 403 en `/api/admin/*`, y `test_auth_sesion.py` avanza 21 s antes de probar el reúso.
+  - Frontend: `AdminPage.test.tsx` y registro cerrado en `RegistroPage.test.tsx`.
+  - E2E: `e2e/tests/admin.spec.ts`. `e2e/preparar_admin.py` crea el admin sintético; e2e.sh y e2e.ps1 lo promueven con el script real y controlan la IP falsa (203.0.113.77) en los logs de la API.
+- **Carga:** `compose.carga.yml` (k6 0.54.0 + mailpit), `carga/fluxus.js`, `scripts/carga.sh` y `.ps1`, `app/scripts/seed_carga.py` (solo `APP_ENV=carga`).
+- **Docs:** ADR-0019, sección «Operación multiusuario» del README y `.env.example`.
+
+**Ajustes al probar:** el test de importación usa la numeración de filas de la planilla (la 1 es el encabezado); el control de IP de e2e.sh/e2e.ps1 usa `127.0.0.1` (dentro del contenedor `localhost` resuelve a IPv6 y nginx escucha en IPv4); `seed_carga.py` se sumó a la excepción S311 de ruff.
+
 ### Sesión 1
 - Análisis del TP, evaluación del hosting y plan (`docs/PLAN.md`).
 
@@ -340,8 +367,9 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
   - `test/utils.tsx`: el mock admite query string y agrega datos de sesión de ejemplo.
 
 ## Pendiente para el siguiente paso
-1. **Push de la Fase 8**, si el usuario lo aprueba (el commit ya está hecho). El job `e2e` del CI de la Fase 7 pasó en GitHub (lo confirmó el usuario).
-2. **Siguiente fase:** Fase 9, operación multiusuario. Hay que planificarla en detalle y esperar la aprobación. Valores por defecto ya acordados en el plan: cuotas de 20 cuentas, 50.000 movimientos, 200 reglas y 50 escenarios por usuario, y la variable `REGISTRO_ABIERTO` para cerrar el registro.
+1. **Push de la Fase 9**, si el usuario lo aprueba (el commit ya está hecho).
+2. **Siguiente fase:** Fase 10, despliegue (reúne la Fase 1). Planificarla y esperar la aprobación. Incluye repetir la prueba de carga en el servidor final y configurar `frontend/real_ip/` para el proxy delantero.
+3. **Riesgos aceptados en la Fase 9:** la ventana de gracia de 20 s debilita un poco la detección de robo; la API sigue con un solo proceso de uvicorn porque el rate limit está en memoria (consultar antes de cambiarlo).
 3. **Antes de publicar (Fase 10):** el responsable revisa los textos legales (`frontend/src/legal/textos.ts`) y completa `CONTACTO_PRIVACIDAD`. La política ya menciona HTTPS y backups cifrados, que llegan con esa fase.
 4. **Fase 10 (despliegue, reúne la Fase 1):** retomar el plan de la Fase 1 presentado en la sesión 2.
 
@@ -400,8 +428,8 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 - **Texto del TP:** el PDF no tiene capa que el Read pueda mostrar sin poppler. Para consultarlo, se extrae a texto con `pypdf` en un contenedor `python:3.12-slim`, escribiendo en el scratchpad. Ese texto no se commitea.
 - **Renovación entre pestañas:** resuelta con Web Locks (Fase 7). En navegadores sin esa API, dos pestañas que renuevan en el mismo instante todavía pueden cerrar la sesión.
 - **Rate limit en memoria:** con más de una instancia de la API hay que moverlo a Redis o a Postgres.
-- **Renovación cortada por una navegación (encontrado en la Fase 8):** si el usuario recarga o cambia de página justo mientras se renueva la sesión, el servidor rota la cookie pero el navegador se queda con la vieja. En la carga siguiente, la detección de reúso cierra la sesión. La prueba responsive ahora espera al layout con sesión. En la app, conviene una ventana de gracia corta para el token recién rotado (evaluarlo en la Fase 9).
-- **`ruff` dentro del contenedor de la API (Fase 8):** después de las corridas E2E empezó a fallar con "Cannot allocate memory" al recorrer el código montado desde E:, aunque `ls` y pytest funcionaban. Ni reiniciar el contenedor lo arregló. Lo verifiqué copiando `app`, `tests`, `alembic` y `pyproject.toml` a `/tmp` dentro del contenedor y corriendo `ruff` ahí. Si persiste, probar reiniciando Docker Desktop.
+- **Renovación cortada por una navegación (encontrado en la Fase 8):** si el usuario recarga o cambia de página justo mientras se renueva la sesión, el servidor rota la cookie pero el navegador se queda con la vieja. En la carga siguiente, la detección de reúso cierra la sesión. La prueba responsive ahora espera al layout con sesión. **Resuelto en la Fase 9** con una ventana de gracia de 20 s (ADR-0019).
+- **`ruff` dentro del contenedor de la API (Fase 8; tras el reinicio de la Fase 9 volvió a funcionar sobre el montaje):** después de las corridas E2E empezó a fallar con "Cannot allocate memory" al recorrer el código montado desde E:, aunque `ls` y pytest funcionaban. Ni reiniciar el contenedor lo arregló. Lo verifiqué copiando `app`, `tests`, `alembic` y `pyproject.toml` a `/tmp` dentro del contenedor y corriendo `ruff` ahí. Si persiste, probar reiniciando Docker Desktop.
 - **Versión de los términos en dos lugares** (`backend/app/core/legal.py` y `frontend/src/legal/textos.ts`): si no coinciden, aceptar los términos responde 409. Mantenerlas iguales a mano.
 - **Cuentas archivadas:** no aparecen en los balances (por eso se exige saldo cero) y siguen en el histórico.
 - **Histórico paginado por offset:** alcanza para un usuario. Si el volumen crece, conviene pasar a paginado por keyset.
@@ -413,3 +441,4 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 - **Escenarios que envejecen:** los movimientos simulados que ya pasaron se ignoran, y la foto del listado puede quedar desactualizada hasta que se abra o se vuelva a ejecutar.
 - **Simulador:** horizonte de 6 meses (el de la proyección); las cuotas que lo pasan se guardan pero no se cuentan.
 - **El correo de alertas se envía dentro del pedido.** Con un SMTP lento suma hasta `SMTP_TIMEOUT` segundos, aunque solo para alertas ALTA o CRITICA nuevas. Si molesta, se pasa a una cola o al worker.
+- **Docker Desktop no arranca con `ERROR_NO_SYSTEM_RESOURCES` (Fase 9):** WSL no consigue crear la VM. Pasa con mucha RAM ocupada o tras días encendida; con Inicio rápido de Windows, «Apagar» no reinicia la memoria. Solución: **Reiniciar** Windows (no Apagar). Los tests de frontend también corren en el host (`npx vitest run` en `frontend/`).

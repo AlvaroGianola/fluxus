@@ -289,3 +289,15 @@ TERMINOS_NO_ACEPTADOS = (
 )
 TERMINOS_VERSION_INVALIDA = "La versión de los términos no es la vigente. Recargá la página."
 TERMINOS_ACEPTADOS = "Gracias. Registramos que aceptaste los términos vigentes."
+
+# Operación multiusuario (Fase 9, agregado)
+CUOTA_EXCEDIDA = (
+    "Alcanzaste el límite de {limite} {nombre} por usuario. Para agregar más, primero "
+    "tenés que eliminar parte de lo que ya cargaste."
+)
+REGISTRO_CERRADO = "El registro de nuevas cuentas está cerrado por el momento."
+ADMIN_USUARIO_NO_ENCONTRADO = "El usuario no existe."
+ADMIN_NO_SUSPENDIBLE = "No podés suspender tu propia cuenta ni la de otro administrador."
+ADMIN_ESTADO_INVALIDO = "El usuario no está en un estado que permita esta acción."
+ADMIN_SUSPENDIDO = "El usuario fue suspendido y se cerraron sus sesiones."
+ADMIN_REACTIVADO = "El usuario fue reactivado."

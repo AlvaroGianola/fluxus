@@ -1,0 +1,30 @@
+# Overlay de la PRUEBA DE CARGA (Fase 9, ADR-0019): el stack de producción aislado
+# (proyecto "fluxus-carga", sin puertos publicados, base descartable) + mailpit + k6.
+# Lo usa scripts/carga.sh (o scripts/carga.ps1). No corre en CI.
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: "no"
+    environment:
+      MP_MAX_MESSAGES: 5000
+
+  k6:
+    image: grafana/k6:0.54.0
+    network_mode: "service:web"
+    working_dir: /carga
+    volumes:
+      - ./carga:/carga
+    environment:
+      BASE_URL: http://localhost:8080
+      MAILPIT_URL: http://mailpit:8025
+      CARGA_PASSWORD: ${CARGA_PASSWORD:-}
+      VUS: ${VUS:-50}
+      DURACION: ${DURACION:-4m}
+    command: ["run", "--summary-export=/carga/resultado.json", "/carga/fluxus.js"]
+    depends_on:
+      web:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    profiles: ["carga"]

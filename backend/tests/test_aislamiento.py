@@ -1,8 +1,9 @@
 """Barrido de aislamiento entre usuarios (Fase 8, MVP multiusuario).
 
 Recorre TODAS las rutas de la API que llevan un id en el path y las llama como Beto con
-los ids de recursos de Ana: cada una tiene que responder 404 sin tocar nada. Si se agrega
-una ruta con un parámetro nuevo, el test falla hasta que se le dé un recurso de prueba.
+los ids de recursos de Ana: cada una tiene que responder 404 (403 las de administración)
+sin tocar nada. Si se agrega una ruta con un parámetro nuevo, el test falla hasta que se
+le dé un recurso de prueba.
 """
 
 import uuid
@@ -98,6 +99,8 @@ def recursos(api, clock) -> dict[str, str]:
         "alerta_id": str(alerta_id),
         "notificacion_id": str(notificacion_id),
         "lote": str(lote),
+        # Fase 9: rutas de administración; a un usuario común le tienen que dar 403.
+        "usuario_id": str(api.get("/me").json()["id"]),
     }
 
 
@@ -128,7 +131,8 @@ def test_ningun_endpoint_expone_recursos_de_otro_usuario(api, otro, recursos):
             url = url.replace(f"{{{p}}}", recursos[p])
         cuerpo = CUERPOS.get((metodo, path))
         r = otro.client.request(metodo, url, headers=otro.headers, json=cuerpo)
-        if r.status_code != 404:
+        esperado = 403 if path.startswith("/api/admin/") else 404
+        if r.status_code != esperado:
             fugas.append(f"{metodo} {path} → {r.status_code}")
 
     assert sin_recurso == [], "rutas nuevas sin recurso de prueba en el barrido"

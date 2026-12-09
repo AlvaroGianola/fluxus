@@ -34,6 +34,16 @@ class Settings(BaseSettings):
     refresh_days: int = 7
     cookie_secure: bool = True
     rate_limit_enabled: bool = True
+    # Fase 9 (ADR-0019): un refresh recién rotado se acepta de nuevo durante estos segundos
+    # (una recarga que corta la renovación no cierra la sesión). 0 = sin gracia.
+    refresh_gracia_segundos: int = 20
+
+    # Fase 9: operación multiusuario
+    registro_abierto: bool = True
+    cuota_cuentas: int = 20
+    cuota_movimientos: int = 50_000
+    cuota_reglas: int = 200
+    cuota_escenarios: int = 50
 
     # Categorización automática (Fase 4)
     modelos_dir: str = "/opt/fluxus/modelos"

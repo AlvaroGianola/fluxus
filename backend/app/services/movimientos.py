@@ -28,7 +28,7 @@ from app.models import (
     TipoCuenta,
     TipoMovimiento,
 )
-from app.services import categorizacion, cuentas, saldos
+from app.services import categorizacion, cuentas, cuotas, saldos
 from app.services.auditoria import auditar
 
 log = logging.getLogger(__name__)
@@ -161,8 +161,11 @@ def registrar(
     referencia_externa: str | None = None,
     auditar_alta: bool = True,
     contexto: "categorizacion.Contexto | None" = None,
+    verificar_cuota: bool = True,  # la importación verifica el lote completo antes
 ) -> ResultadoRegistro:
     invalido = AppError(422, "DATOS_INVALIDOS", mensajes.MOVIMIENTO_DATOS_INVALIDOS)
+    if verificar_cuota:
+        cuotas.verificar(session, usuario_id, "movimientos")
     if tipo not in TipoMovimiento.__members__:
         raise invalido
 

@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Lock, Mail } from 'lucide-react'
 import { ApiError, auth, mensajeDeError } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import { useConfigPublica } from '../hooks/useConfigPublica.ts'
 import Aviso, { type TipoAviso } from '../components/Aviso.tsx'
 import { Campo } from '../components/ui.tsx'
 import AuthLayout from '../layout/AuthLayout.tsx'
@@ -13,6 +14,7 @@ type Msg = { tipo: TipoAviso; texto: string } | null
 /** CU-13: credenciales → código de 6 dígitos por correo → sesión. */
 export default function LoginPage() {
   const { usuario, iniciarSesion, aviso, consumirAviso } = useAuth()
+  const config = useConfigPublica()
   const navigate = useNavigate()
   const location = useLocation()
   const estado = location.state as { desde?: string; mensaje?: string } | null
@@ -170,9 +172,12 @@ export default function LoginPage() {
         <button type="submit" className="btn btn-primario btn-bloque" disabled={enviando}>
           {enviando ? 'Verificando…' : 'Ingresar'}
         </button>
-        <Link to="/registro" className="btn btn-secundario btn-bloque">
-          Crear cuenta
-        </Link>
+        {/* Fase 9: con el registro cerrado no se ofrece crear cuenta */}
+        {config?.registro_abierto !== false && (
+          <Link to="/registro" className="btn btn-secundario btn-bloque">
+            Crear cuenta
+          </Link>
+        )}
       </form>
     </AuthLayout>
   )

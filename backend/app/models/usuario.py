@@ -22,6 +22,7 @@ class EstadoUsuario(StrEnum):
 class Rol(StrEnum):
     USUARIO = "USUARIO"
     DEMO = "DEMO"
+    ADMIN = "ADMIN"  # Fase 9: administra usuarios (y usa las finanzas como cualquiera)
 
 
 def _in(col: str, enum: type[StrEnum]) -> str:
