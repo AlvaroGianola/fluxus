@@ -1,6 +1,6 @@
 """Modelos SQLAlchemy. Importarlos acá los registra en Base.metadata (lo usa Alembic)."""
 
-from app.models.auditoria import Auditoria
+from app.models.auditoria import Auditoria, BajaReciente
 from app.models.auth import CodigoOtp, SesionRefresh, TokenVerificacion
 from app.models.escenario import (
     EscenarioMovimiento,
@@ -38,6 +38,7 @@ __all__ = [
     "MONEDAS",
     "Alerta",
     "Auditoria",
+    "BajaReciente",
     "Categoria",
     "CategorizacionAutomatica",
     "CodigoOtp",

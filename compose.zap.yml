@@ -1,0 +1,12 @@
+# Escaneo de seguridad con OWASP ZAP (Fase 10): el build de producción aislado (proyecto
+# "fluxus-zap", sin puertos, base descartable). Lo usa scripts/zap.sh. Agregar a compose.e2e.yml.
+services:
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    network_mode: "service:web"
+    volumes:
+      - ./zap:/zap/wrk
+    environment:
+      ZAP_AUTH_HEADER_VALUE: ${ZAP_TOKEN:-}
+      ZAP_AUTH_HEADER_SITE: localhost
+    profiles: ["zap"]

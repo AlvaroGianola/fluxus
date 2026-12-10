@@ -11,6 +11,19 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db import Base
 
 
+class BajaReciente(Base):
+    """Ids de cuentas eliminadas hace poco (Fase 10, ADR-0020).
+
+    Es un UUID al azar sin ningún dato de la persona. Sirve para volver a borrar la cuenta si
+    se restaura un backup anterior a la baja. Se purga cuando ya no queda ningún backup.
+    """
+
+    __tablename__ = "baja_reciente"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Auditoria(Base):
     __tablename__ = "auditoria"
 

@@ -1,0 +1,3 @@
+# id	acción	motivo (las no listadas quedan como las trae ZAP)
+10049	IGNORE	(Non-Storable Content: la API no se cachea, a propósito)
+100001	IGNORE	(Unexpected Content-Type: el index.html de la SPA)

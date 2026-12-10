@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.produccion.example
 
 # Python
 __pycache__/
@@ -26,6 +27,11 @@ ml/models/*.joblib
 # Datos locales
 pgdata/
 backups/
+.despliegue*
+zap/informe/
+zap/zap-run.log
+zap/openapi.json
+zap/zap.yaml
 *.dump
 *.sql.gz
 

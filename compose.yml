@@ -1,7 +1,7 @@
 # Servicios base de Fluxus. Se combina con un overlay por entorno:
 #   dev:    docker compose -f compose.yml -f compose.dev.yml up
-#   home:   compose.home.yml   (Fase 1, Cloudflare Tunnel)
-#   oracle: compose.oracle.yml (Fase 1, Caddy + HTTPS)
+#   oracle: + compose.prod.yml + compose.oracle.yml (Caddy + HTTPS), con scripts/deploy.sh
+#   home:   + compose.prod.yml + compose.home.yml   (Cloudflare Tunnel), con scripts/deploy.sh
 #   e2e:    compose.e2e.yml    (Fase 7, ver scripts/e2e.ps1; usa .env.e2e vía FLUXUS_ENV_FILE)
 # La base nunca publica puertos.
 

@@ -79,7 +79,7 @@ Nunca se commitean datos financieros reales (del autor ni de ningún usuario). L
   ./scripts/crear-admin.ps1 -Email persona@ejemplo.com
   ```
 
-  En Linux: `scripts/crear-admin.sh persona@ejemplo.com compose.oracle.yml`.
+  En el servidor: `scripts/crear-admin.sh persona@ejemplo.com oracle`.
 
   En **Administración** ve métricas agregadas y la lista de usuarios (email, estado, fechas y cantidades; nunca montos ni movimientos), y puede suspender o reactivar cuentas. Suspender cierra todas las sesiones de ese usuario y le avisa por correo.
 - **Prueba de carga** (no corre en CI): crea usuarios sintéticos con 12 meses de historia en un stack aislado y corre k6.
@@ -89,3 +89,11 @@ Nunca se commitean datos financieros reales (del autor ni de ningún usuario). L
   ```
 
   Umbrales: dashboard p95 < 5 s; registrar un gasto y simular, p95 < 3 s; errores < 1 %. Último reporte: [docs/reportes/carga-fase9.md](docs/reportes/carga-fase9.md).
+
+## Uso personal
+Para usar Fluxus con tus datos, en tu PC y tu celular, sin publicarlo en internet: [docs/uso-personal.md](docs/uso-personal.md).
+
+## Despliegue
+Producción en Oracle (Caddy + HTTPS) y respaldo en casa (Cloudflare Tunnel). Guía paso a paso en [docs/despliegue.md](docs/despliegue.md), decisiones en el [ADR-0020](docs/adr/0020-despliegue.md) y revisión de seguridad en [docs/reportes/owasp-fase10.md](docs/reportes/owasp-fase10.md).
+
+Las migraciones tienen que ser **compatibles con la versión anterior** de la app: el rollback no deshace la base.

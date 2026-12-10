@@ -20,7 +20,7 @@ from app.core import mensajes
 from app.core.errors import AppError
 from app.email import plantillas
 from app.email.mailer import Mailer, MailerError
-from app.models import Auditoria, CodigoOtp, EstadoUsuario, Rol, Usuario
+from app.models import Auditoria, BajaReciente, CodigoOtp, EstadoUsuario, Rol, Usuario
 from app.models.auth import PropositoOtp
 from app.security import tokens
 from app.security.passwords import verify_password
@@ -49,6 +49,8 @@ def borrar_usuario(
         .where(or_(Auditoria.usuario_id == usuario_id, Auditoria.entidad_id == usuario_id))
         .values(usuario_id=None, entidad_id=None, ip=None)
     )
+    # Fase 10: para volver a borrarla si se restaura un backup anterior (solo el id).
+    session.merge(BajaReciente(id=usuario_id, fecha=ahora))
     # El registro de la baja ya nace anónimo: no guarda quién era.
     auditar(
         session, accion="BAJA_USUARIO", entidad=ENTIDAD, ahora=ahora, detalle={"motivo": motivo}
@@ -284,6 +286,8 @@ def confirmar(
 
 # ---------------------------------------------------------------- purga
 DIAS_PURGA_PENDIENTES = 7
+# Más que la retención de los backups (14 días), con margen.
+DIAS_BAJA_RECIENTE = 30
 
 
 def purgar_pendientes(session: Session, ahora: datetime) -> int:
@@ -299,5 +303,17 @@ def purgar_pendientes(session: Session, ahora: datetime) -> int:
     )
     for uid in ids:
         borrar_usuario(session, uid, ahora=ahora, motivo="sin_activar")
+    session.execute(
+        delete(BajaReciente).where(BajaReciente.fecha < ahora - timedelta(days=DIAS_BAJA_RECIENTE))
+    )
     session.commit()
     return len(ids)
+
+
+def aplicar_bajas(session: Session, ids: list[uuid.UUID], ahora: datetime) -> int:
+    """Después de restaurar un backup: vuelve a borrar las cuentas que ya se habían eliminado."""
+    existentes = list(session.scalars(select(Usuario.id).where(Usuario.id.in_(ids))))
+    for uid in existentes:
+        borrar_usuario(session, uid, ahora=ahora, motivo="restauracion")
+    session.commit()
+    return len(existentes)

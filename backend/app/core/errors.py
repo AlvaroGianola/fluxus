@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 
 from app.core import mensajes
 
@@ -66,6 +67,20 @@ def _validation_handler(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def _data_error_handler(request: Request, _exc: Exception) -> JSONResponse:
+    """La base rechazó un valor (p. ej. un carácter nulo en un texto): es un dato inválido,
+    no una falla del servidor."""
+    return JSONResponse(
+        status_code=422,
+        content={
+            "codigo": "DATOS_INVALIDOS",
+            "mensaje": _mensaje_validacion(request.method, request.url.path),
+            "campos": [],
+        },
+    )
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _app_error_handler)
+    app.add_exception_handler(DataError, _data_error_handler)
     app.add_exception_handler(RequestValidationError, _validation_handler)

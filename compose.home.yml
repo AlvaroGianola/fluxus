@@ -1,0 +1,34 @@
+# Respaldo en la PC de casa: Cloudflare Tunnel. No publica NINGÚN puerto: cloudflared abre
+# la conexión hacia afuera. En el panel del túnel, el servicio es http://web:8080.
+# Usar con scripts/deploy.sh: ver docs/despliegue.md.
+
+services:
+  web:
+    volumes:
+      - ./infra/nginx/real_ip.home.conf:/etc/nginx/real_ip/proxy.conf:ro
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.11.1
+    command: ["tunnel", "--no-autoupdate", "run"]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    mem_limit: 128m
+    pids_limit: 200
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?falta TUNNEL_TOKEN}
+    networks: [borde]
+    depends_on:
+      web:
+        condition: service_healthy
+
+networks:
+  borde:
+    ipam:
+      config:
+        # La misma de infra/nginx/real_ip.home.conf
+        - subnet: 172.30.251.0/24

@@ -6,7 +6,7 @@
 // Al cambiar cualquier texto, subir TERMINOS_VERSION acá Y en backend/app/core/legal.py
 // (tienen que coincidir): los usuarios con una versión anterior la aceptan de nuevo al entrar.
 
-export const TERMINOS_VERSION = '2026-12-01'
+export const TERMINOS_VERSION = '2026-12-10'
 
 /** Contacto del responsable de los datos. Completar antes de publicar el sitio. */
 export const CONTACTO_PRIVACIDAD = 'el correo de contacto publicado por el responsable del sitio'
@@ -96,6 +96,7 @@ export const PRIVACIDAD: Seccion[] = [
     parrafos: [
       'Mientras tengas la cuenta. Las cuentas que nunca se activan se borran a los 7 días.',
       'Al eliminar tu cuenta se borran todos tus datos de forma definitiva. Los registros de seguridad se conservan sin nada que te identifique.',
+      'Las copias de seguridad cifradas se conservan 14 días: durante ese plazo pueden contener datos de una cuenta ya eliminada. Si hubiera que restaurar una copia, esas cuentas se vuelven a eliminar.',
     ],
   },
   {

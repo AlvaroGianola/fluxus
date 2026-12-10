@@ -1,0 +1,45 @@
+# Fluxus privado, para uso real en la PC (ADR-0021). Lo maneja scripts/personal.ps1.
+# Solo publica en 127.0.0.1: desde otro dispositivo se entra por Tailscale (red privada).
+# Separado del entorno de desarrollo: otro proyecto, otra base y otras claves.
+
+services:
+  web:
+    ports:
+      - "127.0.0.1:${PUERTO_WEB:-8090}:8080"
+
+  # Buzón local: ahí llegan los códigos de ingreso. Nada sale a internet.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp"]
+    mem_limit: 128m
+    pids_limit: 200
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+    environment:
+      MP_MAX_MESSAGES: 50
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports:
+      - "127.0.0.1:${PUERTO_CORREO:-8091}:8025"
+
+  backup:
+    environment:
+      BACKUP_COPIA: /copia
+    volumes:
+      # Copia (cifrada) en una carpeta de Windows, fuera del disco de Docker
+      - type: bind
+        source: ${CARPETA_BACKUPS:?falta CARPETA_BACKUPS}
+        target: /copia
+
+# Volúmenes externos: ningún "docker compose down -v" puede borrarlos.
+volumes:
+  pgdata:
+    external: true
+    name: ${FLUXUS_PROYECTO:?falta FLUXUS_PROYECTO}-datos
+  backups:
+    external: true
+    name: ${FLUXUS_PROYECTO:?falta FLUXUS_PROYECTO}-backups

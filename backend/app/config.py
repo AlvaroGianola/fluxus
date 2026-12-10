@@ -6,6 +6,7 @@ from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_SECRET_LEN = 32
+ENTORNOS_PRODUCCION = ("home", "oracle", "personal")
 
 
 class Settings(BaseSettings):
@@ -58,6 +59,16 @@ class Settings(BaseSettings):
     smtp_starttls: bool = False
     smtp_timeout: int = 10
 
+    # Monitoreo (Fase 10, ADR-0020): lo corre el worker. Sin MONITOR_EMAIL solo deja logs.
+    monitor_email: str = ""
+    monitor_url: str = "http://web:8080/api/health"
+    # Aviso "sigo vivo" a un servicio externo (p. ej. healthchecks.io): si el servidor entero
+    # se cae, deja de llegar y el que avisa es el servicio. Vacío = sin aviso externo.
+    monitor_ping_url: SecretStr = SecretStr("")
+    monitor_backup_dir: str = "/backups"
+    monitor_backup_horas: int = 26
+    monitor_disco_pct: int = 85
+
     @model_validator(mode="after")
     def _secretos_obligatorios(self) -> "Settings":
         for nombre in ("jwt_secret", "otp_secret"):
@@ -67,6 +78,32 @@ class Settings(BaseSettings):
                     f"{nombre.upper()} debe tener al menos {MIN_SECRET_LEN} caracteres "
                     "(scripts/dev.ps1 lo genera solo)"
                 )
+        return self
+
+    @model_validator(mode="after")
+    def _produccion_segura(self) -> "Settings":
+        """En producción la app no arranca con una configuración insegura (Fase 10)."""
+        if not self.es_produccion:
+            return self
+        errores = []
+        for nombre in ("jwt_secret", "otp_secret", "postgres_password"):
+            valor = getattr(self, nombre).get_secret_value()
+            if not valor or "cambiar-esto" in valor:
+                errores.append(f"{nombre.upper()} sin definir")
+        if self.jwt_secret.get_secret_value() == self.otp_secret.get_secret_value():
+            errores.append("JWT_SECRET y OTP_SECRET tienen que ser distintos")
+        # El personal arranca en la propia PC (localhost), antes de configurar Tailscale.
+        local = self.app_env == "personal" and self.app_public_url.startswith("http://localhost:")
+        if not (local or self.app_public_url.startswith("https://")):
+            errores.append("APP_PUBLIC_URL tiene que empezar con https://")
+        if not self.cookie_secure:
+            errores.append("COOKIE_SECURE tiene que ser true")
+        if not self.rate_limit_enabled:
+            errores.append("RATE_LIMIT_ENABLED tiene que ser true")
+        if self.smtp_user and not self.smtp_starttls:
+            errores.append("SMTP_STARTTLS tiene que ser true (la clave viajaría sin cifrar)")
+        if errores:
+            raise ValueError("configuración de producción insegura: " + "; ".join(errores))
         return self
 
     def _url(self, db: str) -> str:
@@ -83,6 +120,10 @@ class Settings(BaseSettings):
     @property
     def test_database_url(self) -> str:
         return self._url(self.postgres_test_db)
+
+    @property
+    def es_produccion(self) -> bool:
+        return self.app_env in ENTORNOS_PRODUCCION
 
     @property
     def is_dev(self) -> bool:

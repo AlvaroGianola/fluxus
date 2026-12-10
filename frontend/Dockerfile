@@ -20,6 +20,7 @@ RUN npm run build
 # --- Producción: nginx sin privilegios ---
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS prod
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY seguridad.conf proxy_api.conf /etc/nginx/fluxus/
 COPY real_ip/ /etc/nginx/real_ip/
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080

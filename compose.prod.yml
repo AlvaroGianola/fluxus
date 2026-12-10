@@ -1,0 +1,83 @@
+# Lo común a los entornos de producción (Fase 10, ADR-0020). Se usa siempre junto con
+# compose.oracle.yml o compose.home.yml, a través de scripts/entorno.sh:
+#   compose.yml + compose.prod.yml + compose.<entorno>.yml
+# Contenedores sin privilegios ni capacidades, sistema de archivos de solo lectura, memoria
+# acotada y logs que rotan. Ningún servicio de acá publica puertos.
+
+x-logs: &logs
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+x-duro: &duro
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: ["/tmp"]
+  pids_limit: 200
+  logging: *logs
+
+services:
+  db:
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    shm_size: 128m
+    logging: *logs
+
+  api:
+    <<: *duro
+    mem_limit: 768m
+    environment:
+      APP_VERSION: ${FLUXUS_TAG:-local}
+
+  worker:
+    <<: *duro
+    mem_limit: 768m
+    environment:
+      APP_VERSION: ${FLUXUS_TAG:-local}
+    volumes:
+      - backups:/backups:ro # solo mira fechas (los archivos están cifrados)
+
+  web:
+    <<: *duro
+    mem_limit: 128m
+    networks: [default, borde]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  backup:
+    <<: *duro
+    build: ./infra/backup
+    image: ${FLUXUS_REGISTRY:-fluxus}/backup:${FLUXUS_TAG:-local}
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      BACKUP_CLAVE_PUBLICA: ${BACKUP_CLAVE_PUBLICA:?falta BACKUP_CLAVE_PUBLICA}
+      BACKUP_DIAS: ${BACKUP_DIAS:-14}
+      BACKUP_HORA: ${BACKUP_HORA:-3}
+      BACKUP_REMOTO: ${BACKUP_REMOTO:-}
+      # Destino externo (cualquier S3 compatible); nombres que lee rclone.
+      RCLONE_CONFIG_REMOTO_TYPE: s3
+      RCLONE_CONFIG_REMOTO_PROVIDER: ${BACKUP_S3_PROVIDER:-Other}
+      RCLONE_CONFIG_REMOTO_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      RCLONE_CONFIG_REMOTO_REGION: ${BACKUP_S3_REGION:-}
+      RCLONE_CONFIG_REMOTO_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:-}
+      RCLONE_CONFIG_REMOTO_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:-}
+      RCLONE_CONFIG_REMOTO_NO_CHECK_BUCKET: "true"
+    volumes:
+      - backups:/backups
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  borde: {} # entre el proxy público y web; la base no está acá
+
+volumes:
+  backups:

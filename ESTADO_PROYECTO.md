@@ -1,9 +1,13 @@
 # ESTADO_PROYECTO.md — Fluxus
 
-_Última actualización: 03/12/2026 · Sesión 2 (Fases 0, 2, 3, rediseño de UI, CU-19, Fases 4 a 9)_
+_Última actualización: 10/12/2026 · Sesión 2 (Fases 0, 2 a 9 y 10A)_
 
 ## Estado general
-**Último trabajo:** Fase 9, operación multiusuario (ADR-0019). Cuotas, registro cerrado, rol ADMIN, IP real detrás de nginx, gracia del refresh y prueba de carga (50 usuarios: todos los umbrales cumplidos, 0 errores). Tests en verde: backend 399, frontend 82 y E2E 16. Con commit en `main` (sin push).
+**Último trabajo:** Fluxus privado en la PC del autor (ADR-0021, guía en `docs/uso-personal.md`). **Cambio de rumbo:** no se publica en internet; 10B y 10C quedan en espera. Nuevos: `compose.personal.yml`, `scripts/personal.ps1`, entorno `personal` en `config.py`, copia de backups a una carpeta (`BACKUP_COPIA`). Instalado y con backup probado.
+
+Antes: Fase 10A, despliegue sin cuentas (ADR-0020). Producción elegida: Oracle. Overlays, backups cifrados, deploy con rollback, monitoreo, CSP/HSTS y ZAP, todo ensayado en la PC. Tests en verde: backend 426, frontend 82 y E2E 19. Faltan 10B y 10C.
+
+Antes: Fase 9, operación multiusuario (ADR-0019). Cuotas, registro cerrado, rol ADMIN, IP real detrás de nginx, gracia del refresh y prueba de carga (50 usuarios: todos los umbrales cumplidos, 0 errores). Tests en verde: backend 399, frontend 82 y E2E 16. En `origin/main` (`5b5041a`), CI en verde.
 
 Antes: Fase 8 (`5c2ef05`, en `origin/main`): **el alcance pasa a un MVP multiusuario** (ADR-0018). CU-15 (eliminar la cuenta con contraseña y código), términos y privacidad versionados, exportación completa de los datos, purga de cuentas sin activar y barrido de aislamiento entre usuarios. Tests en verde: backend 373, frontend 75 y E2E 14. Con commit en `main` (sin push).
 
@@ -19,12 +23,32 @@ Antes: Fase 7 (`8b787b9`, en `origin/main`); Fase 6 (`074b9a2`, en `origin/main`
 - **Fase 6:** terminada (`074b9a2`).
 - **Fase 7:** terminada (`8b787b9`).
 - **Fase 8:** terminada (`5c2ef05`, en `origin/main`).
-- **Fase 9:** terminada (commit en `main`, sin push).
-- **Próximas:** Fase 10 (despliegue, reúne la Fase 1) y Fase 11 (demo opcional).
+- **Fase 9:** terminada (`5b5041a`, en `origin/main`).
+- **Fase 10A:** terminada (commit en `main`, sin push).
+- **Próximas:** demo local (ADR-0021). En espera: Fase 10B y 10C.
 
 Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP está en `docs/especificacion/` y queda ignorado por git porque tiene datos personales. El texto extraído para consultarlo se puede regenerar con pypdf en un contenedor; ver la sección de notas.
 
 ## Tareas completadas
+### Sesión 2 — Fase 10A: despliegue sin cuentas (ADR-0020)
+**Archivos nuevos:**
+- Entornos: `compose.prod.yml`, `compose.oracle.yml`, `compose.home.yml`, `.env.produccion.example`, `infra/{caddy,nginx,backup,oracle}/`.
+- Scripts: `entorno`, `nuevo-entorno`, `deploy`, `deploy-ssh`, `backup`, `restaurar` y `zap` (`scripts/*.sh`). Workflows `release.yml` y `deploy.yml`.
+- Backend: `services/monitor.py`, `scripts/{migrar,aplicar_bajas}.py`, migración `0010` (`baja_reciente`), `tests/test_despliegue.py`.
+- Frontend y pruebas: `seguridad.conf`, `proxy_api.conf`, `e2e/tests/seguridad.spec.ts`, `compose.zap.yml`, `zap/`.
+- Docs: `docs/despliegue.md` (guía), `docs/reportes/owasp-fase10.md`, ADR-0020.
+
+**Cambios de comportamiento:**
+- Con `APP_ENV=oracle|home` la API no arranca si la configuración es insegura.
+- Términos y privacidad `2026-12-10` (agrega los 14 días de backups): los usuarios los aceptan de nuevo.
+- `crear-admin.sh` recibe `oracle|home` en lugar del overlay.
+
+**Errores encontrados y corregidos:** nginx cortaba en 1 MB las planillas (la app permite 2 MB); `/assets/` no llevaba los encabezados de seguridad; el SMTP no verificaba el certificado; un carácter nulo daba 500; los errores de SQL escribían valores en el log.
+
+**Ensayado en la PC:** despliegue, backup roto que bloquea el despliegue, restauración con una cuenta eliminada en el medio, rollback con la base ya migrada (1 minuto), IP real en los dos entornos.
+
+**Sin probar (necesita 10B):** certificado real, SMTP real, copia externa S3, túnel real, `setup-vm.sh`, `release.yml` y `deploy.yml` corriendo en GitHub.
+
 ### Sesión 2 — Fase 9: operación multiusuario (ADR-0019)
 **Hecho** (backend 399, frontend 82, E2E 16; carga en `docs/reportes/carga-fase9.md`):
 - **IP real:** `frontend/nginx.conf` pisa `X-Forwarded-For` con `$remote_addr` y agrega el include vacío `/etc/nginx/real_ip/*.conf` (carpeta `frontend/real_ip/`, copiada en el Dockerfile).
@@ -368,10 +392,10 @@ Remoto: https://github.com/AlvaroGianola/fluxus (**público**). El PDF del TP es
 
 ## Pendiente para el siguiente paso
 1. **Push de la Fase 9**, si el usuario lo aprueba (el commit ya está hecho).
-2. **Siguiente fase:** Fase 10, despliegue (reúne la Fase 1). Planificarla y esperar la aprobación. Incluye repetir la prueba de carga en el servidor final y configurar `frontend/real_ip/` para el proxy delantero.
+2. **Siguiente:** push a GitHub; (a) el autor crea su cuenta, cierra el registro y corre `personal.ps1 celular`; (b) demo local con datos inventados persistentes (ADR-0021). La 10B/10C, si se retoma: commit y push de la 10A; después 10B (cuenta de Oracle y VM, dominio, correo, almacenamiento S3: ver `docs/despliegue.md`) y 10C (salida a producción, con prueba de carga en el servidor).
 3. **Riesgos aceptados en la Fase 9:** la ventana de gracia de 20 s debilita un poco la detección de robo; la API sigue con un solo proceso de uvicorn porque el rate limit está en memoria (consultar antes de cambiarlo).
-3. **Antes de publicar (Fase 10):** el responsable revisa los textos legales (`frontend/src/legal/textos.ts`) y completa `CONTACTO_PRIVACIDAD`. La política ya menciona HTTPS y backups cifrados, que llegan con esa fase.
-4. **Fase 10 (despliegue, reúne la Fase 1):** retomar el plan de la Fase 1 presentado en la sesión 2.
+4. **Antes de publicar (Fase 10):** el responsable revisa los textos legales (`frontend/src/legal/textos.ts`) y completa `CONTACTO_PRIVACIDAD`. La política ya menciona HTTPS y backups cifrados, que llegan con esa fase.
+5. **Memoria de Docker (2 GB):** a veces ruff da «Cannot allocate memory» sobre el bind mount. Alternativa: construir `--target dev` y correr los tests ahí.
 
 ## Decisiones técnicas tomadas
 | ID | Decisión |

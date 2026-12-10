@@ -191,6 +191,15 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
+  // Fase 10: en TODAS las pruebas, la página no puede violar la Content-Security-Policy.
+  page: async ({ page }, use) => {
+    const violaciones: string[] = []
+    page.on('console', (m) => {
+      if (/Content Security Policy/i.test(m.text())) violaciones.push(m.text())
+    })
+    await use(page)
+    expect(violaciones, 'violaciones de la CSP').toEqual([])
+  },
   usuario: async ({ request }, use) => {
     await use(await crearUsuarioActivo(request))
   },

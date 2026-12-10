@@ -84,13 +84,17 @@ def test_docs_apagadas_fuera_de_dev(monkeypatch):
     from app.main import create_app
 
     monkeypatch.setenv("APP_ENV", "oracle")
+    # Lo mínimo que exige la configuración de producción (Fase 10)
+    monkeypatch.setenv("APP_PUBLIC_URL", "https://fluxus.test")
+    monkeypatch.setenv("COOKIE_SECURE", "true")
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     get_settings.cache_clear()
     try:
         with TestClient(create_app()) as c:
             assert c.get("/api/docs").status_code == 404
             assert c.get("/api/openapi.json").status_code == 404
     finally:
-        monkeypatch.setenv("APP_ENV", "dev")
+        monkeypatch.undo()
         get_settings.cache_clear()
 
 

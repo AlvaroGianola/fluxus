@@ -4,4 +4,4 @@ Al cambiar el texto (frontend/src/pages/legal/), subir esta versión: los usuari
 versión anterior tienen que aceptarla de nuevo al entrar.
 """
 
-TERMINOS_VERSION = "2026-12-01"
+TERMINOS_VERSION = "2026-12-10"

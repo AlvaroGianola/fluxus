@@ -1,0 +1,46 @@
+# Producción en Oracle Cloud (VM ARM): Caddy con HTTPS automático. Solo publica 80 y 443.
+# Usar con scripts/deploy.sh (no a mano): ver docs/despliegue.md.
+
+services:
+  web:
+    volumes:
+      - ./infra/nginx/real_ip.oracle.conf:/etc/nginx/real_ip/proxy.conf:ro
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    mem_limit: 128m
+    pids_limit: 200
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+    environment:
+      DOMINIO: ${DOMINIO:?falta DOMINIO}
+    ports:
+      # PUERTO_* solo se cambia en los ensayos locales
+      - "${PUERTO_HTTP:-80}:80"
+      - "${PUERTO_HTTPS:-443}:443"
+      - "${PUERTO_HTTPS:-443}:443/udp" # HTTP/3
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificados
+      - caddy_config:/config
+    networks: [borde]
+    depends_on:
+      web:
+        condition: service_healthy
+
+networks:
+  borde:
+    ipam:
+      config:
+        # La misma de infra/nginx/real_ip.oracle.conf
+        - subnet: 172.30.250.0/24
+
+volumes:
+  caddy_data:
+  caddy_config:

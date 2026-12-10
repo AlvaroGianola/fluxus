@@ -5,6 +5,7 @@ Jobs actuales:
 - limpieza de tokens vencidos (diaria, 03:30),
 - proyección y alertas de todos los usuarios activos (diaria, 04:00; CU-06/CU-09),
 - métricas del modelo de proyección en su registro (al iniciar y los domingos; H0009/H0011).
+- monitoreo: app, disco y antigüedad del backup (cada 10 minutos; Fase 10, ADR-0020),
 - purga de cuentas que nunca se activaron (diaria, 03:45; Fase 8, ADR-0018).
 """
 
@@ -23,7 +24,7 @@ from app.db import get_engine
 from app.email.mailer import get_mailer
 from app.logging_config import configure_logging
 from app.models import CodigoOtp, EstadoUsuario, SesionRefresh, TokenVerificacion, Usuario
-from app.services import alertas, baja, proyeccion
+from app.services import alertas, baja, monitor, proyeccion
 
 log = logging.getLogger("fluxus.worker")
 
@@ -117,6 +118,13 @@ def metricas_modelo(n_usuarios: int = 60) -> dict:
     return metricas
 
 
+_vigia = monitor.Vigia()
+
+
+def monitorear() -> list[str]:
+    return _vigia.revisar(get_settings(), get_clock().now(), get_mailer())
+
+
 def build_scheduler() -> BlockingScheduler:
     scheduler = BlockingScheduler(timezone="America/Argentina/Buenos_Aires")
     scheduler.add_job(heartbeat, "interval", minutes=1, id="heartbeat")
@@ -126,6 +134,8 @@ def build_scheduler() -> BlockingScheduler:
     scheduler.add_job(
         metricas_modelo, "cron", day_of_week="sun", hour=4, minute=30, id="metricas_modelo"
     )
+    if get_settings().es_produccion:
+        scheduler.add_job(monitorear, "interval", minutes=10, id="monitorear")
     return scheduler
 
 

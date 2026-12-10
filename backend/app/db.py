@@ -27,6 +27,8 @@ def get_engine() -> Engine:
     return create_engine(
         get_settings().database_url,
         pool_pre_ping=True,
+        # Sin esto, un error de SQL escribe en el log los valores: datos de los usuarios.
+        hide_parameters=True,
         connect_args={"connect_timeout": 3},
     )
 

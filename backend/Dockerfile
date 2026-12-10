@@ -32,4 +32,6 @@ COPY . .
 RUN python -m app.ml.entrenar --salida /opt/fluxus/modelos
 USER app
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+# migrar (y no "alembic upgrade head"): después de un rollback la base puede tener una
+# migración que esta imagen no conoce, y eso no debe impedir el arranque (ADR-0020).
+CMD ["sh", "-c", "python -m app.scripts.migrar && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]

@@ -1,0 +1,14 @@
+# Entrada pública en Oracle: HTTPS automático (Let's Encrypt) y proxy al nginx de "web".
+{
+	admin off
+}
+
+{$DOMINIO} {
+	# Solo lo estático: comprimir respuestas con secretos por HTTPS habilita ataques tipo BREACH.
+	@estatico not path /api/*
+	encode @estatico zstd gzip
+
+	header -Server
+	header -Via
+	reverse_proxy web:8080
+}

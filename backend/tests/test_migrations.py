@@ -16,7 +16,7 @@ def test_upgrade_y_downgrade_completos():
     command.upgrade(cfg, "head")
     with get_engine().connect() as conn:
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert version == "0009"
+    assert version == "0010"
     tablas = set(inspect(get_engine()).get_table_names())
     assert {
         "usuario",
@@ -24,6 +24,7 @@ def test_upgrade_y_downgrade_completos():
         "codigo_otp",
         "sesion_refresh",
         "auditoria",
+        "baja_reciente",
         "categoria",
         "cuenta",
         "saldo_cuenta",
