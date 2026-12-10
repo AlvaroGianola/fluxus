@@ -78,4 +78,10 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - run: |
           img="$REGISTRO/${{ matrix.imagen }}:$SHA"
-          docker buildx imagetools create -t "$img" "$img-amd64" "$img-arm64"
+          # Reintenta: GHCR a veces rechaza un pedido suelto y no por eso hay que recompilar.
+          for intento in 1 2 3 4; do
+            if docker buildx imagetools create -t "$img" "$img-amd64" "$img-arm64"; then exit 0; fi
+            echo "::warning::falló el intento $intento de unir $img"
+            sleep $((intento * 15))
+          done
+          exit 1
